@@ -52,27 +52,25 @@ func (s *settingsState) scrollOf(id string) *ui.ScrollState {
 
 // settingsValues are the settings a change applies, comparable as a set.
 type settingsValues struct {
-	appearance, theme     string
-	fontFamily            string
-	fontSize              float64
-	cursor                string
-	noBlink               bool
-	language              string
-	privacy               bool
-	noVibrancy            bool
-	closeBehavior         string
-	hideAtLogin           bool
-	confirmQuit           bool
-	autoConnect           bool
-	agentBaseURL          string
-	agentModel            string
-	agentAutoRunSafe      bool
-	agentAutoRunReadTools bool
-	agentNoStream         bool
-	agentNoTools          bool
-	agentDisabledTools    string
-	agentEnabled          bool
-	agentTitle            string
+	appearance, theme  string
+	fontFamily         string
+	fontSize           float64
+	cursor             string
+	noBlink            bool
+	language           string
+	privacy            bool
+	noVibrancy         bool
+	closeBehavior      string
+	hideAtLogin        bool
+	confirmQuit        bool
+	autoConnect        bool
+	agentBaseURL       string
+	agentModel         string
+	agentNoStream      bool
+	agentNoTools       bool
+	agentDisabledTools string
+	agentEnabled       bool
+	agentTitle         string
 }
 
 func valuesOf(s store.State) settingsValues {
@@ -81,9 +79,8 @@ func valuesOf(s store.State) settingsValues {
 		fontSize: s.FontSize, cursor: s.Cursor, noBlink: s.NoBlink, language: s.Language,
 		privacy: s.Privacy, noVibrancy: s.NoVibrancy, closeBehavior: s.CloseBehavior,
 		hideAtLogin: s.HideAtLogin, confirmQuit: s.ConfirmQuit, autoConnect: s.AutoConnect,
-		agentBaseURL: s.AgentBaseURL, agentModel: s.AgentModel, agentAutoRunSafe: s.AgentAutoRunSafe,
-		agentAutoRunReadTools: s.AgentAutoRunReadTools,
-		agentNoStream:         s.AgentNoStream, agentNoTools: s.AgentNoTools,
+		agentBaseURL: s.AgentBaseURL, agentModel: s.AgentModel,
+		agentNoStream: s.AgentNoStream, agentNoTools: s.AgentNoTools,
 		agentDisabledTools: strings.Join(sortedNames(s.AgentDisabledTools), "\x00"),
 		agentEnabled:       s.AgentEnabled,
 		agentTitle:         s.AgentTitleProvider + "\x00" + s.AgentTitleModel,
@@ -621,8 +618,7 @@ var builtinAgentTools = []agentToolSetting{
 	{"ask_user", locales.SetAgentToolAsk, locales.SetAgentToolAskDetail},
 }
 
-// agentToolSettings lists the built-in tools and the actions that may run
-// without asking, each with its own switch.
+// agentToolSettings lists the built-in tools, each with its own switch.
 func (a *App) agentToolSettings(c *ui.Context, pal *palette) {
 	note := ""
 	switch {
@@ -645,12 +641,6 @@ func (a *App) agentToolSettings(c *ui.Context, pal *palette) {
 			a.agentToolRow(c, pal, tool)
 		}
 	})
-	settingsGroup(c, pal, locales.AgentNoAskGroup(), locales.AgentNoAskNote(), func() {
-		a.agentAutoRow(c, pal, "agent-auto-read-tools", locales.SetAgentAutoReadTools(), locales.SetAgentAutoReadToolsDetail(),
-			&a.state.AgentAutoRunReadTools, !a.agentReadToolEnabled())
-		a.agentAutoRow(c, pal, "agent-auto-shell", locales.SetAgentAutoRun(), locales.SetAgentAutoRunDetail(),
-			&a.state.AgentAutoRunSafe, !a.agentToolEnabled("run_shell_command"))
-	})
 }
 
 func (a *App) agentToolRow(c *ui.Context, pal *palette, tool agentToolSetting) {
@@ -662,15 +652,6 @@ func (a *App) agentToolRow(c *ui.Context, pal *palette, tool agentToolSetting) {
 		}
 		if sw.Changed() {
 			a.setAgentToolEnabled(tool.name, on)
-		}
-	})
-}
-
-func (a *App) agentAutoRow(c *ui.Context, pal *palette, key, label, detail string, on *bool, disabled bool) {
-	settingRow(c, pal, label, detail, func() {
-		sw := toggle(c.Key(key), on, pal)
-		if disabled {
-			sw.Disabled(true)
 		}
 	})
 }

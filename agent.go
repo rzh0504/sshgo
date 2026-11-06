@@ -54,6 +54,7 @@ type agentState struct {
 	modelMenuOpen     bool
 	hostMenuOpen      bool
 	reasoningMenuOpen bool
+	modeMenuOpen      bool
 	focusComposer     bool
 	composer          ui.Handle
 	draft             ui.TextBuffer
@@ -214,6 +215,7 @@ func (a *App) closeAgentMenus() {
 	a.agent.modelMenuOpen = false
 	a.agent.hostMenuOpen = false
 	a.agent.reasoningMenuOpen = false
+	a.agent.modeMenuOpen = false
 }
 
 // revealAgent shows the Agent's card, leaving it as it is when it already
@@ -1211,17 +1213,6 @@ func (a *App) agentToolEnabled(name string) bool {
 	return !slices.Contains(a.state.AgentDisabledTools, name)
 }
 
-// agentReadToolEnabled says whether any tool that only reads is on, which
-// is when the "read-only tools" switch can matter.
-func (a *App) agentReadToolEnabled() bool {
-	for _, name := range []string{"read_file", "list_dir", "terminal_screen", "memory"} {
-		if a.agentToolEnabled(name) {
-			return true
-		}
-	}
-	return false
-}
-
 // setAgentToolEnabled turns one tool on or off without touching the others.
 func (a *App) setAgentToolEnabled(name string, on bool) {
 	disabled := a.state.AgentDisabledTools[:0]
@@ -1251,16 +1242,21 @@ func (a *App) agentTools(interactive bool) []agent.Tool {
 	})
 }
 
-// agentPolicy is when a tool may run without asking: read-only tools by
-// their own nature, read-only shell commands by their shape.
+// agentPolicy is the approval mode the conversation runs with.
 func (a *App) agentPolicy() agent.Policy {
 	if a.state.AgentNoTools {
 		return agent.Policy{}
 	}
-	return agent.Policy{
-		ReadTools:    a.state.AgentAutoRunReadTools,
-		ReadCommands: a.state.AgentAutoRunSafe && a.agentToolEnabled("run_shell_command"),
+	switch a.approvalMode() {
+	case store.ApprovalBypass:
+		return agent.Policy{Bypass: true}
+	case store.ApprovalAuto:
+		return agent.Policy{
+			ReadTools:    true,
+			ReadCommands: a.agentToolEnabled("run_shell_command"),
+		}
 	}
+	return agent.Policy{}
 }
 
 // agentHosts are the hosts the Agent may work on, connected or not.

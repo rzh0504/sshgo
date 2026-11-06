@@ -11,13 +11,18 @@ import (
 // ReadTools covers tools that can only read; ReadCommands covers shell
 // commands whose shape the local check recognises as read-only. A command
 // also has to be marked safe by the model; a tool that only reads does not.
+// Bypass lets every call run without asking.
 type Policy struct {
 	ReadTools    bool
 	ReadCommands bool
+	Bypass       bool
 }
 
 // Allows says whether the call may run without asking.
 func (p Policy) Allows(prep Prepared) bool {
+	if p.Bypass {
+		return true
+	}
 	if prep.Risk != RiskReadOnly {
 		return false
 	}

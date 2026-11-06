@@ -96,4 +96,10 @@ func TestPolicyAllows(t *testing.T) {
 	if (Policy{ReadTools: true}).Allows(write) {
 		t.Fatal("an action that always asks ran unattended")
 	}
+	if !(Policy{Bypass: true}).Allows(write) {
+		t.Fatal("bypass did not run an action unattended")
+	}
+	if !(Policy{Bypass: true}).Allows(Prepared{Auto: AutoNone, Risk: RiskDestructive}) {
+		t.Fatal("bypass did not run a destructive action unattended")
+	}
 }

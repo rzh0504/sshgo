@@ -649,6 +649,7 @@ func (a *App) agentComposer(c *ui.Context, pal *palette, snap agentSnap) {
 			})
 			ui.Row(c).FillWidth().Height(32).Shrink(0).Padding(0, 8, 5, 8).Gap(6).AlignItems(ui.Center).Children(func() {
 				a.agentAttachButton(c, pal)
+				a.agentApprovalPicker(c, pal, snap)
 				ui.Spacer(c)
 				a.agentModelPicker(c, pal, snap)
 				a.agentReasoningPicker(c, pal, snap)

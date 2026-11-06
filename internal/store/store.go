@@ -93,6 +93,13 @@ type AgentProvider struct {
 	Models  []string `json:"models,omitempty"`
 }
 
+// Approval modes for the Agent's tool calls.
+const (
+	ApprovalAsk    = "ask"
+	ApprovalAuto   = "auto"
+	ApprovalBypass = "bypass"
+)
+
 // State is what sshgo remembers: its hosts and groups, the window as it
 // was, and the settings.
 type State struct {
@@ -127,15 +134,18 @@ type State struct {
 	AgentEnabled bool   `json:"agentEnabled,omitempty"` // show the Agent in the sidebar
 	AgentBaseURL string `json:"agentBaseURL,omitempty"`
 	AgentModel   string `json:"agentModel,omitempty"`
-	// AgentAutoRunSafe lets a read-only shell command run without asking.
-	AgentAutoRunSafe bool `json:"agentAutoRunSafe,omitempty"`
-	// AgentAutoRunReadTools lets tools that only read run without asking.
-	AgentAutoRunReadTools bool `json:"agentAutoRunReadTools,omitempty"`
 	// AgentNoStream waits for each reply to be complete before showing it.
 	AgentNoStream bool `json:"agentNoStream,omitempty"`
 	// AgentInteractive types the Agent's shell commands into the visible
 	// terminal, instead of an isolated session.
 	AgentInteractive bool `json:"agentInteractive,omitempty"`
+	// AgentApprovalMode is how tool calls are approved: ApprovalAsk,
+	// ApprovalAuto or ApprovalBypass.
+	AgentApprovalMode string `json:"agentApprovalMode,omitempty"`
+	// AgentAutoRunSafe and AgentAutoRunReadTools are the first approval
+	// settings, read once into AgentApprovalMode.
+	AgentAutoRunSafe      bool `json:"agentAutoRunSafe,omitempty"`
+	AgentAutoRunReadTools bool `json:"agentAutoRunReadTools,omitempty"`
 
 	// AgentNoTools turns every tool off. AgentDisabledTools names the ones
 	// turned off on their own; a tool not named is on.
@@ -374,6 +384,19 @@ func (s *State) fillDefaults() {
 	default:
 		s.CloseBehavior = "tray"
 	}
+	if s.AgentApprovalMode == "" {
+		if s.AgentAutoRunSafe && s.AgentAutoRunReadTools {
+			s.AgentApprovalMode = ApprovalAuto
+		} else {
+			s.AgentApprovalMode = ApprovalAsk
+		}
+	}
+	switch s.AgentApprovalMode {
+	case ApprovalAsk, ApprovalAuto, ApprovalBypass:
+	default:
+		s.AgentApprovalMode = ApprovalAsk
+	}
+	s.AgentAutoRunSafe, s.AgentAutoRunReadTools = false, false
 	seen := map[string]bool{}
 	recent := s.Recent[:0]
 	for _, id := range s.Recent {

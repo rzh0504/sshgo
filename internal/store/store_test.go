@@ -85,7 +85,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 		got.CloseBehavior != want.CloseBehavior || got.HideAtLogin != want.HideAtLogin ||
 		got.ConfirmQuit != want.ConfirmQuit || got.AutoConnect != want.AutoConnect ||
 		got.AgentBaseURL != want.AgentBaseURL || got.AgentModel != want.AgentModel ||
-		got.AgentAutoRunSafe != want.AgentAutoRunSafe || got.AgentAutoRunReadTools != want.AgentAutoRunReadTools ||
+		got.AgentApprovalMode != ApprovalAuto || got.AgentAutoRunSafe || got.AgentAutoRunReadTools ||
 		got.AgentInteractive != want.AgentInteractive ||
 		got.AgentNoTools != want.AgentNoTools ||
 		!slices.Equal(got.AgentDisabledTools, want.AgentDisabledTools) ||
@@ -315,6 +315,35 @@ func TestLoadClampsSettings(t *testing.T) {
 	if s.Appearance != "system" || s.FontSize != DefaultFontSize || s.Cursor != "block" || s.Language != "system" ||
 		s.CloseBehavior != "tray" {
 		t.Fatalf("settings = %+v, want the defaults", s)
+	}
+}
+
+func TestLoadMigratesApprovalMode(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	for _, tc := range []struct {
+		state string
+		want  string
+	}{
+		{`{"agentAutoRunSafe":true,"agentAutoRunReadTools":true}`, ApprovalAuto},
+		{`{"agentAutoRunReadTools":true}`, ApprovalAsk},
+		{`{"agentAutoRunSafe":true}`, ApprovalAsk},
+		{`{"agentApprovalMode":"bypass"}`, ApprovalBypass},
+		{`{"agentApprovalMode":"nonsense"}`, ApprovalAsk},
+		{`{}`, ApprovalAsk},
+	} {
+		if err := os.WriteFile(path, []byte(tc.state), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		s, err := loadFrom(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.AgentApprovalMode != tc.want {
+			t.Fatalf("%s: mode = %q, want %q", tc.state, s.AgentApprovalMode, tc.want)
+		}
+		if s.AgentAutoRunSafe || s.AgentAutoRunReadTools {
+			t.Fatalf("%s: the old switches were kept", tc.state)
+		}
 	}
 }
 

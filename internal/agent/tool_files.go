@@ -72,7 +72,7 @@ func readFileTool() Tool {
 			Type: "function",
 			Function: llm.ToolFunction{
 				Name:        "read_file",
-				Description: "Read a UTF-8 text file at an absolute path on the host this conversation is about. At most 128 KiB is read; the user reviews it unless read-only actions may run by themselves.",
+				Description: "Read a UTF-8 text file at an absolute path on the host this conversation is about. At most 128 KiB is read.",
 				Parameters: map[string]any{
 					"type":                 "object",
 					"additionalProperties": false,
@@ -141,7 +141,7 @@ func writeFileTool() Tool {
 			Type: "function",
 			Function: llm.ToolFunction{
 				Name:        "write_file",
-				Description: "Replace a UTF-8 text file at an absolute path on the host this conversation is about. The whole file is replaced, so read it first when you can. The user reviews the content before it runs.",
+				Description: "Replace a UTF-8 text file at an absolute path on the host this conversation is about. The whole file is replaced, so read it first when you can.",
 				Parameters: map[string]any{
 					"type":                 "object",
 					"additionalProperties": false,

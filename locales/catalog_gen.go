@@ -2154,6 +2154,96 @@ func (msgs Messages) AgentInteractiveDetail() string {
 	return Catalog.Format(msgs.locale, "agentInteractiveDetail", nil)
 }
 
+// AgentApprovalAsk says "Ask every time"
+// in the language the app shows.
+func AgentApprovalAsk() string { return In(i18n.Locale()).AgentApprovalAsk() }
+
+// AgentApprovalAsk says "Ask every time"
+// in the language of msgs.
+func (msgs Messages) AgentApprovalAsk() string {
+	return Catalog.Format(msgs.locale, "agentApprovalAsk", nil)
+}
+
+// AgentApprovalAuto says "Auto approve"
+// in the language the app shows.
+func AgentApprovalAuto() string { return In(i18n.Locale()).AgentApprovalAuto() }
+
+// AgentApprovalAuto says "Auto approve"
+// in the language of msgs.
+func (msgs Messages) AgentApprovalAuto() string {
+	return Catalog.Format(msgs.locale, "agentApprovalAuto", nil)
+}
+
+// AgentApprovalBypass says "Full access"
+// in the language the app shows.
+func AgentApprovalBypass() string { return In(i18n.Locale()).AgentApprovalBypass() }
+
+// AgentApprovalBypass says "Full access"
+// in the language of msgs.
+func (msgs Messages) AgentApprovalBypass() string {
+	return Catalog.Format(msgs.locale, "agentApprovalBypass", nil)
+}
+
+// AgentApprovalAskShort says "Ask"
+// in the language the app shows.
+func AgentApprovalAskShort() string { return In(i18n.Locale()).AgentApprovalAskShort() }
+
+// AgentApprovalAskShort says "Ask"
+// in the language of msgs.
+func (msgs Messages) AgentApprovalAskShort() string {
+	return Catalog.Format(msgs.locale, "agentApprovalAskShort", nil)
+}
+
+// AgentApprovalAutoShort says "Auto"
+// in the language the app shows.
+func AgentApprovalAutoShort() string { return In(i18n.Locale()).AgentApprovalAutoShort() }
+
+// AgentApprovalAutoShort says "Auto"
+// in the language of msgs.
+func (msgs Messages) AgentApprovalAutoShort() string {
+	return Catalog.Format(msgs.locale, "agentApprovalAutoShort", nil)
+}
+
+// AgentApprovalBypassShort says "Full access"
+// in the language the app shows.
+func AgentApprovalBypassShort() string { return In(i18n.Locale()).AgentApprovalBypassShort() }
+
+// AgentApprovalBypassShort says "Full access"
+// in the language of msgs.
+func (msgs Messages) AgentApprovalBypassShort() string {
+	return Catalog.Format(msgs.locale, "agentApprovalBypassShort", nil)
+}
+
+// AgentApprovalAskDetail says "Every tool call waits for your approval."
+// in the language the app shows.
+func AgentApprovalAskDetail() string { return In(i18n.Locale()).AgentApprovalAskDetail() }
+
+// AgentApprovalAskDetail says "Every tool call waits for your approval."
+// in the language of msgs.
+func (msgs Messages) AgentApprovalAskDetail() string {
+	return Catalog.Format(msgs.locale, "agentApprovalAskDetail", nil)
+}
+
+// AgentApprovalAutoDetail says "Read-only tools and commands run automatically; other actions wait for your approval."
+// in the language the app shows.
+func AgentApprovalAutoDetail() string { return In(i18n.Locale()).AgentApprovalAutoDetail() }
+
+// AgentApprovalAutoDetail says "Read-only tools and commands run automatically; other actions wait for your approval."
+// in the language of msgs.
+func (msgs Messages) AgentApprovalAutoDetail() string {
+	return Catalog.Format(msgs.locale, "agentApprovalAutoDetail", nil)
+}
+
+// AgentApprovalBypassDetail says "No approval. Commands, file changes and network access run automatically."
+// in the language the app shows.
+func AgentApprovalBypassDetail() string { return In(i18n.Locale()).AgentApprovalBypassDetail() }
+
+// AgentApprovalBypassDetail says "No approval. Commands, file changes and network access run automatically."
+// in the language of msgs.
+func (msgs Messages) AgentApprovalBypassDetail() string {
+	return Catalog.Format(msgs.locale, "agentApprovalBypassDetail", nil)
+}
+
 // AgentShellIsolatedHint says "Runs in an isolated session; your terminal is not touched."
 // in the language the app shows.
 func AgentShellIsolatedHint() string { return In(i18n.Locale()).AgentShellIsolatedHint() }
@@ -2574,11 +2664,11 @@ func (msgs Messages) AgentToolsGroup() string {
 	return Catalog.Format(msgs.locale, "agentToolsGroup", nil)
 }
 
-// AgentToolsNote says "Every call is shown for review, unless read-only actions are allowed below."
+// AgentToolsNote says "Choose which tools the Agent may use. The approval mode is set in the chat input."
 // in the language the app shows.
 func AgentToolsNote() string { return In(i18n.Locale()).AgentToolsNote() }
 
-// AgentToolsNote says "Every call is shown for review, unless read-only actions are allowed below."
+// AgentToolsNote says "Choose which tools the Agent may use. The approval mode is set in the chat input."
 // in the language of msgs.
 func (msgs Messages) AgentToolsNote() string {
 	return Catalog.Format(msgs.locale, "agentToolsNote", nil)
@@ -2624,11 +2714,11 @@ func (msgs Messages) SetAgentToolShell() string {
 	return Catalog.Format(msgs.locale, "setAgentToolShell", nil)
 }
 
-// SetAgentToolShellDetail says "Type one non-interactive command into the visible terminal."
+// SetAgentToolShellDetail says "Run one non-interactive shell command for this host."
 // in the language the app shows.
 func SetAgentToolShellDetail() string { return In(i18n.Locale()).SetAgentToolShellDetail() }
 
-// SetAgentToolShellDetail says "Type one non-interactive command into the visible terminal."
+// SetAgentToolShellDetail says "Run one non-interactive shell command for this host."
 // in the language of msgs.
 func (msgs Messages) SetAgentToolShellDetail() string {
 	return Catalog.Format(msgs.locale, "setAgentToolShellDetail", nil)
@@ -2664,11 +2754,11 @@ func (msgs Messages) SetAgentToolWriteFile() string {
 	return Catalog.Format(msgs.locale, "setAgentToolWriteFile", nil)
 }
 
-// SetAgentToolWriteFileDetail says "Replace a UTF-8 text file; every write waits for your approval."
+// SetAgentToolWriteFileDetail says "Replace a UTF-8 text file at an absolute path."
 // in the language the app shows.
 func SetAgentToolWriteFileDetail() string { return In(i18n.Locale()).SetAgentToolWriteFileDetail() }
 
-// SetAgentToolWriteFileDetail says "Replace a UTF-8 text file; every write waits for your approval."
+// SetAgentToolWriteFileDetail says "Replace a UTF-8 text file at an absolute path."
 // in the language of msgs.
 func (msgs Messages) SetAgentToolWriteFileDetail() string {
 	return Catalog.Format(msgs.locale, "setAgentToolWriteFileDetail", nil)
@@ -2724,11 +2814,11 @@ func (msgs Messages) SetAgentToolMemory() string {
 	return Catalog.Format(msgs.locale, "setAgentToolMemory", nil)
 }
 
-// SetAgentToolMemoryDetail says "Read and write notes that later conversations can use; writes always wait for your approval."
+// SetAgentToolMemoryDetail says "Read and write notes that later conversations can use."
 // in the language the app shows.
 func SetAgentToolMemoryDetail() string { return In(i18n.Locale()).SetAgentToolMemoryDetail() }
 
-// SetAgentToolMemoryDetail says "Read and write notes that later conversations can use; writes always wait for your approval."
+// SetAgentToolMemoryDetail says "Read and write notes that later conversations can use."
 // in the language of msgs.
 func (msgs Messages) SetAgentToolMemoryDetail() string {
 	return Catalog.Format(msgs.locale, "setAgentToolMemoryDetail", nil)
@@ -2744,11 +2834,11 @@ func (msgs Messages) SetAgentToolWeb() string {
 	return Catalog.Format(msgs.locale, "setAgentToolWeb", nil)
 }
 
-// SetAgentToolWebDetail says "Fetch an http or https page or API; every call needs your approval."
+// SetAgentToolWebDetail says "Fetch an http or https page or API from this device."
 // in the language the app shows.
 func SetAgentToolWebDetail() string { return In(i18n.Locale()).SetAgentToolWebDetail() }
 
-// SetAgentToolWebDetail says "Fetch an http or https page or API; every call needs your approval."
+// SetAgentToolWebDetail says "Fetch an http or https page or API from this device."
 // in the language of msgs.
 func (msgs Messages) SetAgentToolWebDetail() string {
 	return Catalog.Format(msgs.locale, "setAgentToolWebDetail", nil)
@@ -2882,66 +2972,6 @@ func AgentToolsNone() string { return In(i18n.Locale()).AgentToolsNone() }
 // in the language of msgs.
 func (msgs Messages) AgentToolsNone() string {
 	return Catalog.Format(msgs.locale, "agentToolsNone", nil)
-}
-
-// AgentNoAskGroup says "Run without asking"
-// in the language the app shows.
-func AgentNoAskGroup() string { return In(i18n.Locale()).AgentNoAskGroup() }
-
-// AgentNoAskGroup says "Run without asking"
-// in the language of msgs.
-func (msgs Messages) AgentNoAskGroup() string {
-	return Catalog.Format(msgs.locale, "agentNoAskGroup", nil)
-}
-
-// AgentNoAskNote says "Changes, external requests and questions always wait for you; only read-only actions that may run without asking are …"
-// in the language the app shows.
-func AgentNoAskNote() string { return In(i18n.Locale()).AgentNoAskNote() }
-
-// AgentNoAskNote says "Changes, external requests and questions always wait for you; only read-only actions that may run without asking are …"
-// in the language of msgs.
-func (msgs Messages) AgentNoAskNote() string {
-	return Catalog.Format(msgs.locale, "agentNoAskNote", nil)
-}
-
-// SetAgentAutoRun says "Read-only commands"
-// in the language the app shows.
-func SetAgentAutoRun() string { return In(i18n.Locale()).SetAgentAutoRun() }
-
-// SetAgentAutoRun says "Read-only commands"
-// in the language of msgs.
-func (msgs Messages) SetAgentAutoRun() string {
-	return Catalog.Format(msgs.locale, "setAgentAutoRun", nil)
-}
-
-// SetAgentAutoRunDetail says "Run a shell command by itself only when both the model and sshgo's local safety check find it read-only."
-// in the language the app shows.
-func SetAgentAutoRunDetail() string { return In(i18n.Locale()).SetAgentAutoRunDetail() }
-
-// SetAgentAutoRunDetail says "Run a shell command by itself only when both the model and sshgo's local safety check find it read-only."
-// in the language of msgs.
-func (msgs Messages) SetAgentAutoRunDetail() string {
-	return Catalog.Format(msgs.locale, "setAgentAutoRunDetail", nil)
-}
-
-// SetAgentAutoReadTools says "Read-only tools"
-// in the language the app shows.
-func SetAgentAutoReadTools() string { return In(i18n.Locale()).SetAgentAutoReadTools() }
-
-// SetAgentAutoReadTools says "Read-only tools"
-// in the language of msgs.
-func (msgs Messages) SetAgentAutoReadTools() string {
-	return Catalog.Format(msgs.locale, "setAgentAutoReadTools", nil)
-}
-
-// SetAgentAutoReadToolsDetail says "Run tools that only read, such as reading a file, without asking."
-// in the language the app shows.
-func SetAgentAutoReadToolsDetail() string { return In(i18n.Locale()).SetAgentAutoReadToolsDetail() }
-
-// SetAgentAutoReadToolsDetail says "Run tools that only read, such as reading a file, without asking."
-// in the language of msgs.
-func (msgs Messages) SetAgentAutoReadToolsDetail() string {
-	return Catalog.Format(msgs.locale, "setAgentAutoReadToolsDetail", nil)
 }
 
 // SetAgentStream says "Stream replies"
