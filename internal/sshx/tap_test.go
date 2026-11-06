@@ -1,0 +1,122 @@
+package sshx
+
+import (
+	"context"
+	"io"
+	"net"
+	"testing"
+	"time"
+)
+
+func TestTapWaitForMarker(t *testing.T) {
+	reader, writer := net.Pipe()
+	defer writer.Close()
+	tap := NewTap(reader, 64)
+	defer tap.Close()
+	go io.Copy(io.Discard, tap)
+	go func() {
+		writer.Write([]byte("hello "))
+		time.Sleep(10 * time.Millisecond)
+		writer.Write([]byte("world"))
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	data, lost, end, err := tap.WaitFor(ctx, 0, "world")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lost {
+		t.Fatal("data was lost")
+	}
+	if got := string(data); got != "hello world" {
+		t.Fatalf("data = %q", got)
+	}
+	if end != int64(len("hello world")) {
+		t.Fatalf("end = %d", end)
+	}
+}
+
+func TestTapWaitsAfterFrom(t *testing.T) {
+	reader, writer := net.Pipe()
+	defer writer.Close()
+	tap := NewTap(reader, 64)
+	defer tap.Close()
+	go io.Copy(io.Discard, tap)
+	go func() {
+		writer.Write([]byte("old word"))
+		writer.Write([]byte(" new word"))
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	// Wait until the first part is read, then look only past it.
+	for tap.Position() < int64(len("old word")) {
+		time.Sleep(time.Millisecond)
+	}
+	data, _, _, err := tap.WaitFor(ctx, int64(len("old word")), "word")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(data); got != " new word" {
+		t.Fatalf("data = %q", got)
+	}
+}
+
+func TestTapWaitsForSequenceTail(t *testing.T) {
+	reader, writer := net.Pipe()
+	defer writer.Close()
+	tap := NewTap(reader, 64)
+	defer tap.Close()
+	go io.Copy(io.Discard, tap)
+	go func() {
+		writer.Write([]byte("marker="))
+		time.Sleep(10 * time.Millisecond)
+		writer.Write([]byte("0\x07rest"))
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	data, _, _, err := tap.WaitForSequence(ctx, 0, "marker=", "\x07")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(data); got != "marker=0\x07" {
+		t.Fatalf("data = %q", got)
+	}
+}
+
+func TestTapReportsLostBytes(t *testing.T) {
+	reader, writer := net.Pipe()
+	defer writer.Close()
+	tap := NewTap(reader, 8)
+	defer tap.Close()
+	go io.Copy(io.Discard, tap)
+	go writer.Write([]byte("0123456789MARK"))
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	data, lost, _, err := tap.WaitFor(ctx, 0, "MARK")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !lost {
+		t.Fatal("lost = false")
+	}
+	if got := string(data); got != "6789MARK" {
+		t.Fatalf("data = %q", got)
+	}
+}
+
+func TestTapEndOfInput(t *testing.T) {
+	reader, writer := net.Pipe()
+	tap := NewTap(reader, 64)
+	go io.Copy(io.Discard, tap)
+	writer.Write([]byte("partial"))
+	writer.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	data, _, _, err := tap.WaitFor(ctx, 0, "never")
+	if err != io.EOF {
+		t.Fatalf("err = %v", err)
+	}
+	if got := string(data); got != "partial" {
+		t.Fatalf("data = %q", got)
+	}
+}

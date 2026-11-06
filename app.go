@@ -40,6 +40,10 @@ const (
 	defaultSidebar = 268
 	minSidebar     = 200
 	maxSidebar     = 440
+
+	defaultAgentPanel = 380
+	minAgentPanel     = 300
+	maxAgentPanel     = 560
 )
 
 // connectAttempt tells whether the app still wants a connection, which a
@@ -54,12 +58,17 @@ type hostRuntime struct {
 	state      connState
 	err        string
 	term       *terminal.Terminal
+	tap        *sshx.Tap
 	ssh        *sshx.Session
 	password   string
 	passphrase string
 	gen        int
 	title      string
 	attempt    *connectAttempt
+	// agentRunning is set while the Agent is typing in the terminal.
+	agentRunning bool
+	// agentStop ends the wait for a command the user interrupts.
+	agentStop chan struct{}
 }
 
 // connectAuth is how a connection signs in: with a password, a private
@@ -89,6 +98,9 @@ type App struct {
 
 	chrome      chrome
 	sidebarDrag float32
+	agentDrag   float32
+	agentLock   string
+	termLock    ui.Handle
 	toast       string
 	menuBar     *mygo.Menu
 	focusWanted string
@@ -142,6 +154,10 @@ func (a *App) load() {
 		s.SidebarWidth = defaultSidebar
 	}
 	s.SidebarWidth = min(max(s.SidebarWidth, minSidebar), maxSidebar)
+	if s.AgentPanelWidth == 0 {
+		s.AgentPanelWidth = defaultAgentPanel
+	}
+	s.AgentPanelWidth = min(max(s.AgentPanelWidth, minAgentPanel), maxAgentPanel)
 	if _, ok := s.Host(s.Selected); !ok {
 		s.Selected = ""
 		if len(s.Hosts) > 0 {
@@ -196,11 +212,7 @@ func (a *App) selectedHost() (store.Host, bool) {
 }
 
 func (a *App) selectHost(id string) {
-	if a.agentOpen() {
-		a.agent.open = false
-		a.closeAgentMenus()
-		a.updateTitle()
-	}
+	a.closeAgentPage()
 	if a.selected == id {
 		a.focusTerminal(id)
 		return
@@ -229,6 +241,10 @@ func (a *App) handleFor(id string) *ui.Handle {
 
 func (a *App) sidebarWidth() float32 {
 	return float32(math.Round(float64(min(max(a.state.SidebarWidth, minSidebar), maxSidebar))))
+}
+
+func (a *App) agentPanelWidth() float32 {
+	return float32(math.Round(float64(min(max(a.state.AgentPanelWidth, minAgentPanel), maxAgentPanel))))
 }
 
 func (a *App) toggleSidebar() {
@@ -261,7 +277,7 @@ func (a *App) updateTitle() {
 	if a.win == nil {
 		return
 	}
-	if a.agentOpen() {
+	if a.agentPageOpen() {
 		title := locales.AgentTitle() + " — sshgo"
 		if t := a.agentCurrentTitle(); t != "" {
 			title = t + " — " + locales.AgentTitle()
@@ -286,7 +302,7 @@ func (a *App) updateTitle() {
 // showsDashboard reports whether the card holds the dashboard: no shell,
 // no connection on its way, and no failure to report.
 func (a *App) showsDashboard() bool {
-	if a.agentOpen() {
+	if a.agentPageOpen() {
 		return false
 	}
 	h, ok := a.selectedHost()
@@ -322,10 +338,7 @@ func (a *App) anyDialogOpen() bool {
 }
 
 func (a *App) connect(id string) {
-	if a.agentOpen() {
-		a.agent.open = false
-		a.closeAgentMenus()
-	}
+	a.closeAgentPage()
 	h, ok := a.state.Host(id)
 	if !ok {
 		return
@@ -469,9 +482,10 @@ func (a *App) beginConnect(h store.Host, auth connectAuth) {
 			return
 		}
 		var term *terminal.Terminal
+		tap := sshx.NewTap(sess, 1<<20)
 		light, dark := termThemes()
 		term, err = terminal.New(terminal.Options{
-			Conn:         sess,
+			Conn:         tap,
 			Font:         a.termFont(),
 			Theme:        light,
 			DarkTheme:    dark,
@@ -497,6 +511,9 @@ func (a *App) beginConnect(h store.Host, auth connectAuth) {
 					rt.state = connEnded
 					rt.err = locales.ErrorSessionEnded(strconv.Itoa(code))
 					rt.ssh = nil
+					rt.tap = nil
+					rt.agentRunning = false
+					rt.agentStop = nil
 				})
 			},
 		})
@@ -519,6 +536,7 @@ func (a *App) beginConnect(h store.Host, auth connectAuth) {
 				return
 			}
 			rt.term = term
+			rt.tap = tap
 			rt.ssh = sess
 			rt.err = ""
 			select {
@@ -560,7 +578,9 @@ func (a *App) resetRuntime(id string) {
 		attempt.cancelled.Store(true)
 	}
 	term, sess := rt.term, rt.ssh
-	rt.term, rt.ssh = nil, nil
+	rt.term, rt.ssh, rt.tap = nil, nil, nil
+	rt.agentRunning = false
+	rt.agentStop = nil
 	rt.state = connIdle
 	rt.err = ""
 	rt.title = ""

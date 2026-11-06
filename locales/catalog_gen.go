@@ -194,6 +194,26 @@ func (msgs Messages) ActionBack() string {
 	return Catalog.Format(msgs.locale, "actionBack", nil)
 }
 
+// ActionClose says "Close"
+// in the language the app shows.
+func ActionClose() string { return In(i18n.Locale()).ActionClose() }
+
+// ActionClose says "Close"
+// in the language of msgs.
+func (msgs Messages) ActionClose() string {
+	return Catalog.Format(msgs.locale, "actionClose", nil)
+}
+
+// ActionExpand says "Expand"
+// in the language the app shows.
+func ActionExpand() string { return In(i18n.Locale()).ActionExpand() }
+
+// ActionExpand says "Expand"
+// in the language of msgs.
+func (msgs Messages) ActionExpand() string {
+	return Catalog.Format(msgs.locale, "actionExpand", nil)
+}
+
 // ActionDelete says "Delete"
 // in the language the app shows.
 func ActionDelete() string { return In(i18n.Locale()).ActionDelete() }
@@ -1954,6 +1974,16 @@ func (msgs Messages) AgentTitle() string {
 	return Catalog.Format(msgs.locale, "agentTitle", nil)
 }
 
+// AgentTogglePanel says "Agent Panel"
+// in the language the app shows.
+func AgentTogglePanel() string { return In(i18n.Locale()).AgentTogglePanel() }
+
+// AgentTogglePanel says "Agent Panel"
+// in the language of msgs.
+func (msgs Messages) AgentTogglePanel() string {
+	return Catalog.Format(msgs.locale, "agentTogglePanel", nil)
+}
+
 // AgentChats says "Chats"
 // in the language the app shows.
 func AgentChats() string { return In(i18n.Locale()).AgentChats() }
@@ -2072,6 +2102,36 @@ func AgentDeleteDetail(title string) string { return In(i18n.Locale()).AgentDele
 // in the language of msgs.
 func (msgs Messages) AgentDeleteDetail(title string) string {
 	return Catalog.Format(msgs.locale, "agentDeleteDetail", map[string]any{"title": title})
+}
+
+// AgentTerminalBusy says "Agent is typing"
+// in the language the app shows.
+func AgentTerminalBusy() string { return In(i18n.Locale()).AgentTerminalBusy() }
+
+// AgentTerminalBusy says "Agent is typing"
+// in the language of msgs.
+func (msgs Messages) AgentTerminalBusy() string {
+	return Catalog.Format(msgs.locale, "agentTerminalBusy", nil)
+}
+
+// AgentTerminalStop says "Press Control+C to stop"
+// in the language the app shows.
+func AgentTerminalStop() string { return In(i18n.Locale()).AgentTerminalStop() }
+
+// AgentTerminalStop says "Press Control+C to stop"
+// in the language of msgs.
+func (msgs Messages) AgentTerminalStop() string {
+	return Catalog.Format(msgs.locale, "agentTerminalStop", nil)
+}
+
+// AgentTerminalReview says "This command is typed into your visible terminal."
+// in the language the app shows.
+func AgentTerminalReview() string { return In(i18n.Locale()).AgentTerminalReview() }
+
+// AgentTerminalReview says "This command is typed into your visible terminal."
+// in the language of msgs.
+func (msgs Messages) AgentTerminalReview() string {
+	return Catalog.Format(msgs.locale, "agentTerminalReview", nil)
 }
 
 // AgentDismiss says "Dismiss"
@@ -2222,6 +2282,16 @@ func AgentToolTerminal() string { return In(i18n.Locale()).AgentToolTerminal() }
 // in the language of msgs.
 func (msgs Messages) AgentToolTerminal() string {
 	return Catalog.Format(msgs.locale, "agentToolTerminal", nil)
+}
+
+// AgentToolTerminalRun says "Terminal command"
+// in the language the app shows.
+func AgentToolTerminalRun() string { return In(i18n.Locale()).AgentToolTerminalRun() }
+
+// AgentToolTerminalRun says "Terminal command"
+// in the language of msgs.
+func (msgs Messages) AgentToolTerminalRun() string {
+	return Catalog.Format(msgs.locale, "agentToolTerminalRun", nil)
 }
 
 // AgentToolMemory says "Memory"
@@ -2632,6 +2702,26 @@ func SetAgentToolTerminalDetail() string { return In(i18n.Locale()).SetAgentTool
 // in the language of msgs.
 func (msgs Messages) SetAgentToolTerminalDetail() string {
 	return Catalog.Format(msgs.locale, "setAgentToolTerminalDetail", nil)
+}
+
+// SetAgentToolTerminalRun says "Type in the terminal"
+// in the language the app shows.
+func SetAgentToolTerminalRun() string { return In(i18n.Locale()).SetAgentToolTerminalRun() }
+
+// SetAgentToolTerminalRun says "Type in the terminal"
+// in the language of msgs.
+func (msgs Messages) SetAgentToolTerminalRun() string {
+	return Catalog.Format(msgs.locale, "setAgentToolTerminalRun", nil)
+}
+
+// SetAgentToolTerminalRunDetail says "Type one command at a time into the visible terminal and read its output. The command keeps the shell's state, and ev…"
+// in the language the app shows.
+func SetAgentToolTerminalRunDetail() string { return In(i18n.Locale()).SetAgentToolTerminalRunDetail() }
+
+// SetAgentToolTerminalRunDetail says "Type one command at a time into the visible terminal and read its output. The command keeps the shell's state, and ev…"
+// in the language of msgs.
+func (msgs Messages) SetAgentToolTerminalRunDetail() string {
+	return Catalog.Format(msgs.locale, "setAgentToolTerminalRunDetail", nil)
 }
 
 // SetAgentToolMemory says "Memory"

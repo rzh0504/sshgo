@@ -34,24 +34,25 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 			{ID: "b", Name: "home", Host: "10.0.0.2", Port: 22, User: "root",
 				Auth: AuthKey, KeyPath: "~/.ssh/id_ed25519", SavePassphrase: true},
 		},
-		Groups:        []Group{{ID: "g1", Name: "work"}},
-		Selected:      "b",
-		Recent:        []string{"b", "a"},
-		SidebarWidth:  300,
-		SidebarTab:    "agent",
-		Appearance:    "dark",
-		Theme:         "mist",
-		FontFamily:    "Cascadia Mono",
-		FontSize:      15,
-		Cursor:        "bar",
-		NoBlink:       true,
-		Language:      "en",
-		Privacy:       true,
-		NoVibrancy:    true,
-		CloseBehavior: "quit",
-		HideAtLogin:   true,
-		ConfirmQuit:   true,
-		AutoConnect:   true,
+		Groups:          []Group{{ID: "g1", Name: "work"}},
+		Selected:        "b",
+		Recent:          []string{"b", "a"},
+		SidebarWidth:    300,
+		SidebarTab:      "agent",
+		AgentPanelWidth: 420,
+		Appearance:      "dark",
+		Theme:           "mist",
+		FontFamily:      "Cascadia Mono",
+		FontSize:        15,
+		Cursor:          "bar",
+		NoBlink:         true,
+		Language:        "en",
+		Privacy:         true,
+		NoVibrancy:      true,
+		CloseBehavior:   "quit",
+		HideAtLogin:     true,
+		ConfirmQuit:     true,
+		AutoConnect:     true,
 
 		AgentBaseURL:          "https://api.example.com/v1",
 		AgentModel:            "test-model",
@@ -73,7 +74,8 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Selected != want.Selected || got.SidebarWidth != want.SidebarWidth || got.SidebarTab != want.SidebarTab {
+	if got.Selected != want.Selected || got.SidebarWidth != want.SidebarWidth || got.SidebarTab != want.SidebarTab ||
+		got.AgentPanelWidth != want.AgentPanelWidth {
 		t.Fatalf("state = %+v, want %+v", got, want)
 	}
 	if got.Appearance != want.Appearance || got.Theme != want.Theme || got.FontFamily != want.FontFamily ||

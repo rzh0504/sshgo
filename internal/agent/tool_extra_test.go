@@ -13,7 +13,7 @@ func TestBuiltinToolNames(t *testing.T) {
 	}
 	for _, want := range []string{
 		"run_shell_command", "read_file", "write_file", "list_dir",
-		"terminal_screen", "memory", "web_fetch", "ask_user",
+		"terminal_screen", "run_in_terminal", "memory", "web_fetch", "ask_user",
 	} {
 		if !names[want] {
 			t.Fatalf("built-in tools = %+v, missing %s", names, want)
@@ -82,6 +82,50 @@ func TestRunReadsTerminalAutomatically(t *testing.T) {
 	call := snapshot[1].ToolCalls[0]
 	if call.Status != CallDone || call.Result == nil || !strings.Contains(call.Result.Content, "uptime") {
 		t.Fatalf("call = %+v", call)
+	}
+}
+
+const terminalRunArguments = `{"command":"cd /tmp && ls","description":"list the build directory"}`
+
+func TestRunReviewsTerminalRun(t *testing.T) {
+	var requests []recordedRequest
+	srv := scriptedToolServer(t, &requests, "run_in_terminal", terminalRunArguments)
+	defer srv.Close()
+
+	var (
+		snapshot []*Message
+		reviews  []Proposal
+		runs     int
+	)
+	engine := testEngine(srv.URL, Policy{ReadTools: true, ReadCommands: true}, Hooks{
+		Messages: func(msgs []*Message) { snapshot = msgs },
+		TerminalRun: func(context.Context, string, string) (ToolResult, error) {
+			runs++
+			return ToolResult{Stdout: "bin\n", ExitCode: 0}, nil
+		},
+		Review: func(_ context.Context, p Proposal) (Decision, error) {
+			reviews = append(reviews, p)
+			return DecisionDeny, nil
+		},
+	})
+	if err := engine.Run(context.Background(), userMessage("list it in my terminal")); err != nil {
+		t.Fatal(err)
+	}
+	if len(reviews) != 1 || reviews[0].Command != "cd /tmp && ls" || reviews[0].Auto {
+		t.Fatalf("reviews = %+v", reviews)
+	}
+	if runs != 0 {
+		t.Fatalf("a denied terminal run ran %d times", runs)
+	}
+	if snapshot[1].ToolCalls[0].Status != CallDenied {
+		t.Fatalf("call = %+v", snapshot[1].ToolCalls[0])
+	}
+}
+
+func TestParseTerminalRunArgsRejectsSeveralLines(t *testing.T) {
+	_, err := ParseTerminalRunArgs(`{"command":"echo one\necho two","description":"two"}`)
+	if err == nil {
+		t.Fatal("a multi-line command was accepted")
 	}
 }
 

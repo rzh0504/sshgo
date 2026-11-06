@@ -74,7 +74,7 @@ func (a *App) agentSnapshot() agentSnap {
 // agentView is the Agent's page in the main card. Its conversations are
 // in the sidebar's Agent tab.
 func (a *App) agentView(c *ui.Context, pal *palette) {
-	a.agentConversation(c, pal, a.agentSnapshot())
+	a.agentConversation(c, pal, a.agentSnapshot(), false)
 }
 
 // agentChatFolder is a host's conversations in the sidebar, listed under
@@ -90,7 +90,7 @@ type agentChatFolder struct {
 type agentChatsSnap struct {
 	folders []agentChatFolder
 	current string
-	open    bool // the main card shows the Agent
+	open    bool // the Agent shows, docked or over the main card
 	busy    bool
 }
 
@@ -98,7 +98,7 @@ type agentChatsSnap struct {
 // hosts whose conversation came last first.
 func (a *App) agentChatsSnapshot() agentChatsSnap {
 	a.agent.mu.Lock()
-	snap := agentChatsSnap{current: a.agent.current, open: a.agent.open, busy: a.agent.busy}
+	snap := agentChatsSnap{current: a.agent.current, open: a.agentOpen(), busy: a.agent.busy}
 	at := map[string]int{}
 	for _, c := range a.agent.chats {
 		n, ok := at[c.HostID]
@@ -129,8 +129,12 @@ func (a *App) agentChatsSnapshot() agentChatsSnap {
 	return snap
 }
 
-func (a *App) agentConversation(c *ui.Context, pal *palette, snap agentSnap) {
+func (a *App) agentConversation(c *ui.Context, pal *palette, snap agentSnap, compact bool) {
 	rows := agentRows(snap.messages)
+	side, gap, top := float32(40), float32(18), float32(18)
+	if compact {
+		side, gap, top = 16, 14, 14
+	}
 	ui.Column(c).Fill().Children(func() {
 		if len(rows) == 0 {
 			a.agentEmpty(c, pal, snap)
@@ -140,12 +144,12 @@ func (a *App) agentConversation(c *ui.Context, pal *palette, snap agentSnap) {
 			a.agent.list.FollowAnimation = &ui.Smooth
 			ui.List(c, &a.agent.list, len(rows), func(i int) {
 				a.agentMessage(c, pal, rows[i], snap)
-			}).Grow(1).MinHeight(0).Padding(18, 40, 12, 40).Gap(18)
+			}).Grow(1).MinHeight(0).Padding(top, side, 12, side).Gap(gap)
 		}
 		if snap.err != "" {
-			a.agentError(c, pal, snap.err)
+			a.agentError(c, pal, snap.err, compact)
 		}
-		a.agentComposer(c, pal, snap)
+		a.agentComposer(c, pal, snap, compact)
 	})
 }
 
@@ -342,7 +346,7 @@ func (a *App) agentCallCard(c *ui.Context, pal *palette, call *agent.ToolCall, s
 				Background(badgeColor.Alpha(0.12)).Padding(1, 6).Radius(4)
 		})
 		switch call.Name {
-		case "run_shell_command":
+		case "run_shell_command", "run_in_terminal":
 			if command != "" {
 				agentCodeBlock(c, pal, command, 12.5)
 			}
@@ -397,6 +401,9 @@ func (a *App) agentCallCard(c *ui.Context, pal *palette, call *agent.ToolCall, s
 		}
 		if description != "" && description != command && description != path {
 			ui.Text(c, description).FontSize(12).TextColor(pal.textMuted).LineHeight(1.4)
+		}
+		if call.Name == "run_in_terminal" && call.Status == agent.CallPending {
+			ui.Text(c, locales.AgentTerminalReview()).FontSize(11.5).TextColor(pal.textFaint).LineHeight(1.35)
 		}
 		switch call.Status {
 		case agent.CallPending:
@@ -501,7 +508,7 @@ func agentResultMeta(call *agent.ToolCall) string {
 	}
 	var parts []string
 	switch call.Name {
-	case "run_shell_command":
+	case "run_shell_command", "run_in_terminal":
 		parts = append(parts, locales.AgentExitPrefix()+strconv.Itoa(res.ExitCode))
 	case "read_file":
 		parts = append(parts, agentFormatBytes(res.Bytes))
@@ -525,6 +532,9 @@ func agentToolCallPreview(name, raw string) (command, path, content, description
 	switch name {
 	case "run_shell_command":
 		args, _ := agent.ParseShellArgs(raw)
+		return args.Command, "", "", args.Description
+	case "run_in_terminal":
+		args, _ := agent.ParseTerminalRunArgs(raw)
 		return args.Command, "", "", args.Description
 	case "read_file":
 		args, _ := agent.ParseReadFileArgs(raw)
@@ -573,6 +583,9 @@ func agentToolCallRisk(name, raw string) agent.Risk {
 			risk = agent.RiskDestructive
 		}
 		return risk
+	case "run_in_terminal":
+		args, _ := agent.ParseTerminalRunArgs(raw)
+		return agent.Classify(args.Command)
 	}
 	return agent.RiskUnknown
 }
@@ -587,6 +600,8 @@ func agentToolLabel(name string) (string, *ui.SVG) {
 		return locales.AgentToolListDir(), folderIcon
 	case "terminal_screen":
 		return locales.AgentToolTerminal(), terminalIcon
+	case "run_in_terminal":
+		return locales.AgentToolTerminalRun(), terminalIcon
 	case "memory":
 		return locales.AgentToolMemory(), bulbIcon
 	case "web_fetch":
@@ -613,8 +628,12 @@ func agentFormatBytes(n int64) string {
 
 const agentPreviewChars = 1600
 
-func (a *App) agentComposer(c *ui.Context, pal *palette, snap agentSnap) {
-	ui.Column(c).Shrink(0).Padding(10, 40, 14, 40).Gap(8).Children(func() {
+func (a *App) agentComposer(c *ui.Context, pal *palette, snap agentSnap, compact bool) {
+	side, bottom := float32(40), float32(14)
+	if compact {
+		side, bottom = 16, 10
+	}
+	ui.Column(c).Shrink(0).Padding(10, side, bottom, side).Gap(8).Children(func() {
 		if snap.busy {
 			ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
 				ui.Spinner(c).Size(11, 11)
@@ -1001,8 +1020,12 @@ func (a *App) agentModelMenu(c *ui.Context, pal *palette, panel ui.Element, snap
 	})
 }
 
-func (a *App) agentError(c *ui.Context, pal *palette, message string) {
-	ui.Row(c).Shrink(0).Gap(8).AlignItems(ui.Center).Padding(0, 40).Children(func() {
+func (a *App) agentError(c *ui.Context, pal *palette, message string, compact bool) {
+	side := float32(40)
+	if compact {
+		side = 16
+	}
+	ui.Row(c).Shrink(0).Gap(8).AlignItems(ui.Center).Padding(0, side).Children(func() {
 		ui.Icon(c, infoIcon).Size(13, 13).TextColor(pal.danger).Shrink(0)
 		ui.Text(c, message).FontSize(12).TextColor(pal.danger).LineHeight(1.35).
 			Selectable().Grow(1).MinWidth(0)

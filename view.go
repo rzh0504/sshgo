@@ -95,7 +95,19 @@ func (a *App) view(c *ui.Context) {
 		})
 		main := ui.Column(c).Grow(1).MinWidth(0).Padding(cardGap, cardGap, cardGap, a.chrome.mainPad).DragWindow()
 		main.Children(func() {
-			a.card(c, pal, bar, shown)
+			if a.agentPageOpen() {
+				a.card(c, pal, bar, shown)
+				return
+			}
+			ui.Row(c).Fill().MinHeight(0).AlignItems(ui.Stretch).Children(func() {
+				ui.Column(c).Grow(1).MinWidth(0).Children(func() {
+					a.card(c, pal, bar, shown)
+				})
+				if a.agentDocked() {
+					a.agentResize(c, pal)
+					a.agentPanel(c, pal)
+				}
+			})
 		})
 		if shown > 0.01 {
 			a.resizeHandle(c, pal, w)
@@ -371,8 +383,8 @@ func (a *App) hostRow(c *ui.Context, pal *palette, h store.Host, indent float32)
 	if (row.Pressed() || row.Clicked()) && !selected {
 		a.selectHost(h.ID)
 	}
-	if row.Clicked() && a.agentOpen() {
-		a.agent.open = false
+	if row.Clicked() && a.agentPageOpen() {
+		a.closeAgentPage()
 		a.focusTerminal(h.ID)
 		a.updateTitle()
 	}
@@ -440,9 +452,63 @@ func (a *App) sidebarFooter(c *ui.Context, pal *palette) {
 	})
 }
 
+// agentResize is the line between the terminal and the Agent's card,
+// which a drag moves. A double click puts it back where it started.
+func (a *App) agentResize(c *ui.Context, pal *palette) {
+	h := ui.Row(c.Key("agent-resize")).Width(9).Shrink(0).AlignItems(ui.Stretch).
+		Cursor(ui.CursorResizeColumn).KeepFocus()
+	if h.Hovered() || h.Pressed() {
+		h.Background(pal.rowHover)
+	}
+	if dx, _, ok := h.Dragged(); ok {
+		if a.agentDrag == 0 {
+			a.agentDrag = a.agentPanelWidth()
+		}
+		a.agentDrag -= dx
+		a.state.AgentPanelWidth = float32(math.Round(float64(min(max(a.agentDrag, minAgentPanel), maxAgentPanel))))
+	} else if a.agentDrag != 0 && !h.Pressed() {
+		a.agentDrag = 0
+		a.saveState()
+	}
+	if h.DoubleClicked() {
+		a.state.AgentPanelWidth = defaultAgentPanel
+		a.saveState()
+	}
+	h.Children(func() {
+		ui.Box(c).Width(1).FillHeight().Background(pal.divider)
+	})
+}
+
+// agentPanel is the Agent's own card, beside the terminal.
+func (a *App) agentPanel(c *ui.Context, pal *palette) {
+	card := paned(ui.Column(c).Width(a.agentPanelWidth()).Shrink(0).MinWidth(0).MinHeight(0).
+		Radius(14).Background(pal.card), pal).Clip()
+	card.Children(func() {
+		ui.Row(c).Height(headerH).Shrink(0).AlignItems(ui.Center).Padding(0, 10).DragWindow().Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+				title := a.agentCurrentTitle()
+				if title == "" {
+					title = locales.AgentTitle()
+				}
+				ui.Text(c, title).FontSize(13.5).FontWeight(600).TextColor(pal.text).
+					SingleLine().Ellipsis("…")
+				if host := a.agentHostName(a.agent.target); host != "" {
+					ui.Text(c, host).FontSize(11.5).TextColor(pal.textMuted).
+						SingleLine().Ellipsis("…")
+				}
+			})
+			iconButton(c, "agent-expand", maximizeIcon, locales.ActionExpand(), pal, a.expandAgent)
+			iconButton(c, "agent-panel-close", closeIcon, locales.ActionClose(), pal, a.closeAgent)
+		})
+		ui.Column(c).Grow(1).MinHeight(0).Children(func() {
+			a.agentConversation(c, pal, a.agentSnapshot(), true)
+		})
+	})
+}
+
 func (a *App) card(c *ui.Context, pal *palette, bar ui.TitleBar, shown float32) {
 	h, hasHost := a.selectedHost()
-	agentOpen := a.agentOpen()
+	agentPage := a.agentPageOpen()
 	dashboard := a.showsDashboard()
 	card := paned(ui.Column(c).Grow(1).MinHeight(0).Radius(14).Background(pal.card), pal).Clip()
 	card.Children(func() {
@@ -452,8 +518,8 @@ func (a *App) card(c *ui.Context, pal *palette, bar ui.TitleBar, shown float32) 
 					plainIconButton(c, "show-sidebar", sidebarIcon, locales.ToggleShowSidebar(), pal, a.toggleSidebar)
 				})
 			}
-			if agentOpen {
-				plainIconButton(c, "agent-back", backIcon, locales.ActionBack(), pal, a.toggleAgent)
+			if agentPage {
+				plainIconButton(c, "agent-back", backIcon, locales.ActionBack(), pal, a.collapseAgentPage)
 				if title := a.agentCurrentTitle(); title != "" {
 					ui.Text(c, title).FontSize(12.5).TextColor(pal.textMuted).SingleLine().Ellipsis("…").
 						MaxWidth(260).Shrink(1).MinWidth(0).Margin(0, 0, 0, 8)
@@ -463,7 +529,19 @@ func (a *App) card(c *ui.Context, pal *palette, bar ui.TitleBar, shown float32) 
 					Shrink(1).MaxWidth(280).Margin(0, 0, 0, 8)
 			}
 			ui.Spacer(c)
-			if !agentOpen && hasHost && !dashboard {
+			if !agentPage && hasHost && !dashboard {
+				if rt := a.runtimes[h.ID]; rt != nil && rt.agentRunning {
+					ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(1).MinWidth(0).Children(func() {
+						ui.Spinner(c).Size(11, 11)
+						ui.Text(c, locales.AgentTerminalBusy()).FontSize(11.5).TextColor(pal.textMuted).
+							SingleLine().Ellipsis("…").Shrink(1).MinWidth(0).Tooltip(locales.AgentTerminalStop())
+					})
+				}
+			}
+			if a.state.AgentEnabled && !agentPage {
+				iconButton(c, "agent-toggle", agentIcon, locales.AgentTogglePanel(), pal, a.toggleAgent)
+			}
+			if !agentPage && hasHost && !dashboard {
 				if rt := a.runtimes[h.ID]; rt != nil && (rt.state == connFailed || rt.state == connEnded) {
 					iconButton(c, "reconnect", retryIcon, locales.ActionReconnect(), pal, func() { a.connect(h.ID) })
 				}
@@ -475,7 +553,7 @@ func (a *App) card(c *ui.Context, pal *palette, bar ui.TitleBar, shown float32) 
 }
 
 func (a *App) cardBody(c *ui.Context, pal *palette) {
-	if a.agentOpen() {
+	if a.agentPageOpen() {
 		a.agentView(c, pal)
 		return
 	}
@@ -488,6 +566,32 @@ func (a *App) cardBody(c *ui.Context, pal *palette) {
 	if rt.term != nil {
 		handle := a.handleFor(h.ID)
 		terminal.View(c.Key("term-"+h.ID), rt.term).Fill().Bind(handle)
+		if rt.agentRunning {
+			lock := ui.Box(c.Key("term-lock-" + h.ID)).Absolute().Left(0).Top(0).Right(0).Bottom(0).
+				Focusable().FocusRing(false).Bind(&a.termLock)
+			lock.HandleInput(func(ev ui.InputEvent) bool {
+				if ev.Kind == ui.InputKeyDown && ev.Key == ui.KeyC && ev.Mods == ui.Ctrl {
+					if rt.term != nil {
+						rt.term.Send([]byte{3})
+					}
+					if rt.agentStop != nil {
+						close(rt.agentStop)
+						rt.agentStop = nil
+					}
+				}
+				return true
+			})
+			if a.agentLock != h.ID || handle.Focused(c) {
+				a.agentLock = h.ID
+				lock.Focus()
+			}
+		} else if a.agentLock == h.ID {
+			locked := a.termLock.Focused(c)
+			a.agentLock = ""
+			if locked {
+				handle.Focus()
+			}
+		}
 		if a.focusWanted == h.ID && !a.anyDialogOpen() {
 			a.focusWanted = ""
 			handle.Focus()

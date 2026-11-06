@@ -18,6 +18,7 @@ import (
 	"sshgo/internal/llm"
 	"sshgo/internal/sshx"
 	"sshgo/internal/store"
+	"sshgo/internal/termctl"
 	"sshgo/locales"
 )
 
@@ -25,6 +26,16 @@ const (
 	agentSecretKey   = "agent-api-key"
 	agentTimeout     = 5 * time.Minute
 	agentFileTimeout = 30 * time.Second
+)
+
+// agentDisplay is where the Agent shows: nowhere, docked in its own card
+// beside the terminal, or over the main card.
+type agentDisplay int
+
+const (
+	agentClosed agentDisplay = iota
+	agentDocked
+	agentPage
 )
 
 // agentState is the Agent's conversations and where it stands. The mu
@@ -45,7 +56,7 @@ type agentState struct {
 	memoryMu    sync.Mutex
 	secrets     map[string]string
 
-	open              bool   // the Agent is what the main card shows
+	display           agentDisplay
 	target            string // the connected host this conversation runs on
 	provider          string // the provider this conversation uses
 	model             string // the model this conversation uses
@@ -206,8 +217,16 @@ func (a *App) repaint() {
 	}
 }
 
-// agentOpen reports whether the main card shows the Agent.
-func (a *App) agentOpen() bool { return a.agent != nil && a.agent.open }
+// agentOpen reports whether the Agent shows anywhere, docked or over the
+// main card.
+func (a *App) agentOpen() bool { return a.agent != nil && a.agent.display != agentClosed }
+
+// agentDocked reports whether the Agent shows in its card beside the
+// terminal.
+func (a *App) agentDocked() bool { return a.agent != nil && a.agent.display == agentDocked }
+
+// agentPageOpen reports whether the Agent covers the main card.
+func (a *App) agentPageOpen() bool { return a.agent != nil && a.agent.display == agentPage }
 
 func (a *App) closeAgentMenus() {
 	a.agent.modelMenuOpen = false
@@ -215,19 +234,72 @@ func (a *App) closeAgentMenus() {
 	a.agent.reasoningMenuOpen = false
 }
 
-// toggleAgent shows the Agent in the main card, or the shell again.
-func (a *App) toggleAgent() {
-	if !a.state.AgentEnabled && !a.agent.open {
+// revealAgent shows the Agent on the surface it was last on, docked when
+// it was closed.
+func (a *App) revealAgent() {
+	if a.agent.display == agentClosed {
+		a.agent.display = agentDocked
+	}
+}
+
+// closeAgent hides the Agent and gives the keyboard back to the terminal.
+func (a *App) closeAgent() {
+	if !a.agentOpen() {
 		return
 	}
-	a.agent.open = !a.agent.open
-	if a.agent.open {
-		a.agent.focusComposer = true
-	} else {
-		a.closeAgentMenus()
-		a.focusWanted = a.selected
-		a.focusTerminal(a.selected)
+	a.agent.display = agentClosed
+	a.closeAgentMenus()
+	a.focusWanted = a.selected
+	a.focusTerminal(a.selected)
+	a.updateTitle()
+	a.repaint()
+}
+
+// closeAgentPage leaves the full-card Agent for the terminal, if it was
+// open there.
+func (a *App) closeAgentPage() {
+	if !a.agentPageOpen() {
+		return
 	}
+	a.agent.display = agentClosed
+	a.closeAgentMenus()
+	a.updateTitle()
+	a.repaint()
+}
+
+// toggleAgent shows the Agent beside the terminal, or hides it.
+func (a *App) toggleAgent() {
+	if !a.state.AgentEnabled && !a.agentOpen() {
+		return
+	}
+	if a.agentOpen() {
+		a.closeAgent()
+		return
+	}
+	a.agent.display = agentDocked
+	a.agent.focusComposer = true
+	a.updateTitle()
+	a.repaint()
+}
+
+// expandAgent shows the docked Agent over the main card.
+func (a *App) expandAgent() {
+	if !a.agentDocked() {
+		return
+	}
+	a.agent.display = agentPage
+	a.agent.focusComposer = true
+	a.updateTitle()
+	a.repaint()
+}
+
+// collapseAgentPage returns the full-card Agent to its dock.
+func (a *App) collapseAgentPage() {
+	if !a.agentPageOpen() {
+		return
+	}
+	a.agent.display = agentDocked
+	a.agent.focusComposer = true
 	a.updateTitle()
 	a.repaint()
 }
@@ -247,7 +319,7 @@ func (a *App) newAgentChat() {
 	a.agent.target = ""
 	a.syncAgentModel(nil)
 	a.syncAgentReasoning(nil)
-	a.agent.open = true
+	a.revealAgent()
 	a.agent.focusComposer = true
 	a.saveAgentIndex()
 	a.repaint()
@@ -297,7 +369,7 @@ func (a *App) selectAgentChat(id string) {
 	a.agent.mu.Unlock()
 	a.syncAgentModel(chat)
 	a.syncAgentReasoning(chat)
-	a.agent.open = true
+	a.revealAgent()
 	a.agent.focusComposer = true
 	a.saveAgentIndex()
 	a.repaint()
@@ -554,6 +626,9 @@ func (a *App) startAgentTurn(text string, attachments []agent.Attachment) bool {
 			},
 			Terminal: func(ctx context.Context, hostID string, max int) (string, error) {
 				return a.readAgentTerminal(ctx, hostID, max)
+			},
+			TerminalRun: func(ctx context.Context, hostID, command string) (agent.ToolResult, error) {
+				return a.runAgentTerminal(ctx, hostID, command)
 			},
 			MemoryRead: func(ctx context.Context) (string, error) {
 				return a.readAgentMemory(ctx)
@@ -1005,6 +1080,177 @@ func (a *App) readAgentTerminal(ctx context.Context, hostID string, max int) (st
 	}
 }
 
+// runAgentTerminal types a command into the host's visible terminal, waits
+// for the completion line, and returns what the terminal received between
+// them.
+func (a *App) runAgentTerminal(ctx context.Context, hostID, command string) (agent.ToolResult, error) {
+	if a.win == nil {
+		return agent.ToolResult{Error: "sshgo is closing"}, nil
+	}
+	if err := termctl.ValidateCommand(command); err != nil {
+		return agent.ToolResult{Error: err.Error()}, nil
+	}
+	nonce, err := termctl.NewNonce()
+	if err != nil {
+		return agent.ToolResult{Error: err.Error()}, nil
+	}
+	completion := termctl.CompletionLine(nonce)
+	marker := termctl.Marker(nonce)
+
+	type started struct {
+		tap      *sshx.Tap
+		position int64
+		before   string
+		stop     chan struct{}
+		err      string
+	}
+	ch := make(chan started, 1)
+	a.update(func() {
+		rt := a.runtimes[hostID]
+		if rt == nil || rt.state != connConnected || rt.term == nil || rt.tap == nil {
+			ch <- started{err: "The terminal for this host is not connected."}
+			return
+		}
+		h, ok := a.selectedHost()
+		if !ok || h.ID != hostID || a.agentPageOpen() {
+			ch <- started{err: "The terminal for this host is not visible. Show it beside the Agent to type there."}
+			return
+		}
+		if rt.agentRunning {
+			ch <- started{err: "The Agent is already using the terminal."}
+			return
+		}
+		if len(rt.term.History()) == 0 && len(rt.term.Text()) > 0 {
+			ch <- started{err: "A full-screen program is open in the terminal. Close it before the Agent types there."}
+			return
+		}
+		rt.agentRunning = true
+		stop := make(chan struct{})
+		rt.agentStop = stop
+		position := rt.tap.Position()
+		before := rt.term.Text()
+		rt.term.Send([]byte(command + "\r"))
+		rt.term.Send([]byte(completion + "\r"))
+		ch <- started{tap: rt.tap, position: position, before: before, stop: stop}
+	})
+	var st started
+	select {
+	case st = <-ch:
+	case <-ctx.Done():
+		a.update(func() {
+			if rt := a.runtimes[hostID]; rt != nil {
+				rt.agentRunning = false
+				rt.agentStop = nil
+			}
+		})
+		return agent.ToolResult{Error: "The command was stopped."}, nil
+	}
+	if st.err != "" {
+		return agent.ToolResult{Error: st.err}, nil
+	}
+	defer a.update(func() {
+		if rt := a.runtimes[hostID]; rt != nil {
+			rt.agentRunning = false
+			rt.agentStop = nil
+		}
+	})
+
+	start := time.Now()
+	runCtx, cancel := context.WithTimeout(ctx, agentTimeout)
+	defer cancel()
+	go func() {
+		select {
+		case <-st.stop:
+			cancel()
+		case <-runCtx.Done():
+		}
+	}()
+	data, _, _, waitErr := st.tap.WaitForSequence(runCtx, st.position, marker, "\x07")
+	res := agent.ToolResult{DurationMS: time.Since(start).Milliseconds()}
+	after, prompt := a.terminalText(ctx, hostID, completion)
+	parsed := termctl.Parse(data, command, completion, nonce, prompt)
+	res.Stdout = parsed.Output
+	if added := termctl.Added(st.before, after); strings.Contains(added, completion) {
+		res.Stdout = termctl.Output(added, command, completion, prompt)
+	}
+	switch {
+	case parsed.Found && parsed.ExitCode >= 0:
+		res.ExitCode = parsed.ExitCode
+	case parsed.Found:
+		res.ExitCode = -1
+		res.Error = "The command finished, but its exit code could not be read."
+	case errors.Is(waitErr, context.DeadlineExceeded):
+		res.ExitCode = -1
+		res.Error = "The command did not finish within 5 minutes. It may still be running in the terminal."
+	case ctx.Err() != nil:
+		res.ExitCode = -1
+		res.Error = "The command was stopped."
+		a.update(func() {
+			if rt := a.runtimes[hostID]; rt != nil && rt.term != nil {
+				rt.term.Send([]byte{3})
+			}
+		})
+	case errors.Is(waitErr, context.Canceled):
+		res.ExitCode = -1
+		res.Error = "The command was stopped with Control+C."
+	default:
+		res.ExitCode = -1
+		if waitErr != nil && waitErr != io.EOF {
+			res.Error = "The terminal ended before the command finished."
+		} else {
+			res.Error = "The command did not print its completion line."
+		}
+	}
+	return res, nil
+}
+
+// terminalText is the text the host's terminal shows, and its last line,
+// which after a command is the prompt. It waits briefly for the terminal
+// to render the completion line and the prompt after it, which the tap
+// reads before the terminal's emulator does.
+func (a *App) terminalText(ctx context.Context, hostID, completion string) (string, string) {
+	deadline := time.Now().Add(300 * time.Millisecond)
+	var text string
+	for {
+		text = a.snapshotTerminal(ctx, hostID)
+		ready := completion == ""
+		if at := strings.LastIndex(text, completion); completion != "" && at >= 0 {
+			tail := text[at+len(completion):]
+			ready = strings.Contains(tail, "\n") && strings.TrimSpace(tail) != ""
+		}
+		if ready || time.Now().After(deadline) {
+			return text, termctl.LastLine(text)
+		}
+		select {
+		case <-ctx.Done():
+			return text, termctl.LastLine(text)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+}
+
+// snapshotTerminal reads the text the host's terminal shows now.
+func (a *App) snapshotTerminal(ctx context.Context, hostID string) string {
+	if a.win == nil {
+		return ""
+	}
+	ch := make(chan string, 1)
+	a.update(func() {
+		rt := a.runtimes[hostID]
+		if rt == nil || rt.term == nil {
+			ch <- ""
+			return
+		}
+		ch <- rt.term.Text()
+	})
+	select {
+	case text := <-ch:
+		return text
+	case <-ctx.Done():
+		return ""
+	}
+}
+
 // agentToolEnabled says whether the Agent may use one tool now.
 func (a *App) agentToolEnabled(name string) bool {
 	if a.state.AgentNoTools {
@@ -1041,14 +1287,15 @@ func (a *App) setAgentToolEnabled(name string, on bool) {
 // agentTools are the tools this app lets the Agent use now.
 func (a *App) agentTools() []agent.Tool {
 	return agent.Tools(agent.ToolOptions{
-		Shell:     a.agentToolEnabled("run_shell_command"),
-		ReadFile:  a.agentToolEnabled("read_file"),
-		WriteFile: a.agentToolEnabled("write_file"),
-		ListDir:   a.agentToolEnabled("list_dir"),
-		Terminal:  a.agentToolEnabled("terminal_screen"),
-		Memory:    a.agentToolEnabled("memory"),
-		WebFetch:  a.agentToolEnabled("web_fetch"),
-		AskUser:   a.agentToolEnabled("ask_user"),
+		Shell:       a.agentToolEnabled("run_shell_command"),
+		ReadFile:    a.agentToolEnabled("read_file"),
+		WriteFile:   a.agentToolEnabled("write_file"),
+		ListDir:     a.agentToolEnabled("list_dir"),
+		Terminal:    a.agentToolEnabled("terminal_screen"),
+		TerminalRun: a.agentToolEnabled("run_in_terminal"),
+		Memory:      a.agentToolEnabled("memory"),
+		WebFetch:    a.agentToolEnabled("web_fetch"),
+		AskUser:     a.agentToolEnabled("ask_user"),
 	})
 }
 
