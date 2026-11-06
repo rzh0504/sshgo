@@ -556,6 +556,7 @@ func (a *App) setAgentEnabled(on bool) {
 			a.stopAgent()
 		}
 		a.agent.display = agentClosed
+		a.agent.pageFromDock = false
 		a.closeAgentMenus()
 		a.agentConnect = nil
 		a.agentDelete = nil

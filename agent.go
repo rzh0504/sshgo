@@ -57,6 +57,7 @@ type agentState struct {
 	secrets     map[string]string
 
 	display           agentDisplay
+	pageFromDock      bool   // the full-card Agent returns to its dock
 	target            string // the connected host this conversation runs on
 	provider          string // the provider this conversation uses
 	model             string // the model this conversation uses
@@ -234,12 +235,17 @@ func (a *App) closeAgentMenus() {
 	a.agent.reasoningMenuOpen = false
 }
 
-// revealAgent shows the Agent on the surface it was last on, docked when
-// it was closed.
-func (a *App) revealAgent() {
-	if a.agent.display == agentClosed {
-		a.agent.display = agentDocked
+// openAgentPage focuses the Agent over the main card. A page opened from
+// the dock returns there, and one opened from the sidebar returns to the
+// view it left.
+func (a *App) openAgentPage() {
+	switch a.agent.display {
+	case agentClosed:
+		a.agent.pageFromDock = false
+	case agentDocked:
+		a.agent.pageFromDock = true
 	}
+	a.agent.display = agentPage
 }
 
 // closeAgent hides the Agent and gives the keyboard back to the terminal.
@@ -248,6 +254,7 @@ func (a *App) closeAgent() {
 		return
 	}
 	a.agent.display = agentClosed
+	a.agent.pageFromDock = false
 	a.closeAgentMenus()
 	a.focusWanted = a.selected
 	a.focusTerminal(a.selected)
@@ -262,6 +269,7 @@ func (a *App) closeAgentPage() {
 		return
 	}
 	a.agent.display = agentClosed
+	a.agent.pageFromDock = false
 	a.closeAgentMenus()
 	a.updateTitle()
 	a.repaint()
@@ -277,6 +285,7 @@ func (a *App) toggleAgent() {
 		return
 	}
 	a.agent.display = agentDocked
+	a.agent.pageFromDock = false
 	a.agent.focusComposer = true
 	a.updateTitle()
 	a.repaint()
@@ -287,21 +296,29 @@ func (a *App) expandAgent() {
 	if !a.agentDocked() {
 		return
 	}
+	a.agent.pageFromDock = true
 	a.agent.display = agentPage
 	a.agent.focusComposer = true
 	a.updateTitle()
 	a.repaint()
 }
 
-// collapseAgentPage returns the full-card Agent to its dock.
+// collapseAgentPage returns the full-card Agent to where it came from:
+// its dock, or the terminal.
 func (a *App) collapseAgentPage() {
 	if !a.agentPageOpen() {
 		return
 	}
-	a.agent.display = agentDocked
-	a.agent.focusComposer = true
-	a.updateTitle()
-	a.repaint()
+	fromDock := a.agent.pageFromDock
+	a.agent.pageFromDock = false
+	if fromDock {
+		a.agent.display = agentDocked
+		a.agent.focusComposer = true
+		a.updateTitle()
+		a.repaint()
+		return
+	}
+	a.closeAgent()
 }
 
 // newAgentChat starts a conversation at the empty composer.
@@ -319,7 +336,7 @@ func (a *App) newAgentChat() {
 	a.agent.target = ""
 	a.syncAgentModel(nil)
 	a.syncAgentReasoning(nil)
-	a.revealAgent()
+	a.openAgentPage()
 	a.agent.focusComposer = true
 	a.saveAgentIndex()
 	a.repaint()
@@ -369,7 +386,7 @@ func (a *App) selectAgentChat(id string) {
 	a.agent.mu.Unlock()
 	a.syncAgentModel(chat)
 	a.syncAgentReasoning(chat)
-	a.revealAgent()
+	a.openAgentPage()
 	a.agent.focusComposer = true
 	a.saveAgentIndex()
 	a.repaint()
