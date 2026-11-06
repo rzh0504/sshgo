@@ -359,6 +359,15 @@ func (a *App) connect(id string) {
 	}
 }
 
+// stopAgentCommand ends a command the Agent typed into a terminal, if one
+// is running there.
+func stopAgentCommand(rt *hostRuntime) {
+	if rt != nil && rt.agentStop != nil {
+		close(rt.agentStop)
+		rt.agentStop = nil
+	}
+}
+
 func (a *App) connectAgent(h store.Host) {
 	ag, err := sshagent.Dial()
 	if err != nil {

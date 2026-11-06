@@ -491,10 +491,10 @@ func (a *App) agentPanel(c *ui.Context, pal *palette) {
 					title = locales.AgentTitle()
 				}
 				ui.Text(c, title).FontSize(13.5).FontWeight(600).TextColor(pal.text).
-					SingleLine().Ellipsis("…")
+					SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
 				if host := a.agentHostName(a.agent.target); host != "" {
 					ui.Text(c, host).FontSize(11.5).TextColor(pal.textMuted).
-						SingleLine().Ellipsis("…")
+						SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
 				}
 			})
 			iconButton(c, "agent-expand", maximizeIcon, locales.ActionExpand(), pal, a.expandAgent)
@@ -574,10 +574,7 @@ func (a *App) cardBody(c *ui.Context, pal *palette) {
 					if rt.term != nil {
 						rt.term.Send([]byte{3})
 					}
-					if rt.agentStop != nil {
-						close(rt.agentStop)
-						rt.agentStop = nil
-					}
+					stopAgentCommand(rt)
 				}
 				return true
 			})

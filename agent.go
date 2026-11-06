@@ -1140,7 +1140,7 @@ func (a *App) runAgentTerminal(ctx context.Context, hostID, command string) (age
 		a.update(func() {
 			if rt := a.runtimes[hostID]; rt != nil {
 				rt.agentRunning = false
-				rt.agentStop = nil
+				stopAgentCommand(rt)
 			}
 		})
 		return agent.ToolResult{Error: "The command was stopped."}, nil
