@@ -673,22 +673,35 @@ func (a *App) agentComposer(c *ui.Context, pal *palette, snap agentSnap) {
 // typed into the visible terminal, at the composer's bottom right.
 func (a *App) agentInteractiveToggle(c *ui.Context, pal *palette, snap agentSnap) {
 	on := a.state.AgentInteractive
-	fg := pal.textMuted
-	if on {
-		fg = pal.text
+	b := ui.ButtonBase(c.Key("agent-interactive")).Height(22).Padding(0, 6).Radius(6).Gap(5).
+		AlignItems(ui.Center).Label(locales.AgentInteractiveMode()).
+		Tooltip(locales.AgentInteractiveDetail()).Cursor(ui.CursorPointer).KeepFocus()
+	if snap.busy {
+		b.Disabled(true)
 	}
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
-		ui.Text(c, locales.AgentInteractiveMode()).FontSize(11.5).TextColor(fg).
-			Tooltip(locales.AgentInteractiveDetail())
-		sw := toggle(c.Key("agent-interactive"), &on, pal).KeepFocus().
-			Tooltip(locales.AgentInteractiveDetail())
-		if snap.busy {
-			sw.Disabled(true)
+	bg := ui.Transparent
+	switch {
+	case b.Pressed() && !snap.busy:
+		bg = pal.rowHover
+	case b.Hovered() && !snap.busy:
+		bg = pal.rowHover
+	}
+	b.Background(b.AnimateColor("bg", bg, ui.Animation{Duration: 110 * time.Millisecond}))
+	fg := pal.textFaint
+	if on || b.Hovered() && !snap.busy {
+		fg = pal.textMuted
+	}
+	b.Children(func() {
+		if on {
+			ui.Icon(c, checkIcon).Size(11, 11).TextColor(pal.accent).Shrink(0)
+		} else {
+			ui.Box(c).Size(11, 11).Radius(2.5).Border(1, pal.text.Alpha(0.24)).Shrink(0)
 		}
-		if sw.Changed() {
-			a.setAgentInteractive(on)
-		}
+		ui.Text(c, locales.AgentInteractiveMode()).FontSize(11.5).TextColor(fg).SingleLine()
 	})
+	if b.Clicked() && !snap.busy {
+		a.setAgentInteractive(!on)
+	}
 }
 
 func (a *App) setAgentInteractive(on bool) {
