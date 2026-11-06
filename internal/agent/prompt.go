@@ -49,7 +49,7 @@ This conversation has no tools. Answer from the conversation and the host inform
 You have these tools:
 `)
 		if has("run_shell_command") {
-			b.WriteString("- run_shell_command runs one complete, non-interactive shell command.\n")
+			b.WriteString("- run_shell_command types one complete, non-interactive POSIX shell command into the user's visible terminal and waits for it to finish. The user sees the command and its output there, and the shell keeps its state. The shell must be at a prompt, and the command cannot answer an interactive prompt.\n")
 		}
 		if has("read_file") {
 			b.WriteString("- read_file reads a UTF-8 text file at an absolute path. At most 128 KiB is returned.\n")
@@ -62,9 +62,6 @@ You have these tools:
 		}
 		if has("terminal_screen") {
 			b.WriteString("- terminal_screen reads the end of the terminal for this host, screen and scrollback, while the host is connected.\n")
-		}
-		if has("run_in_terminal") {
-			b.WriteString("- run_in_terminal types one single-line POSIX shell command into the user's visible interactive terminal and waits for it to finish. The user sees the command and its output there, and the shell keeps its state. It works only while that host's terminal is visible, the shell is at a prompt, and no full-screen program is open. The command cannot answer an interactive prompt.\n")
 		}
 		if has("memory") {
 			b.WriteString("- memory reads, replaces or appends to notes kept on this device for later conversations.\n")
@@ -100,8 +97,8 @@ Propose exactly one tool call at a time. Every action is shown to the user for r
 		b.WriteString(`
 Prefer read-only inspection before changes. Avoid interactive commands and password prompts; you cannot answer them.
 `)
-		if has("run_in_terminal") {
-			b.WriteString(`Prefer run_shell_command. Use run_in_terminal only when the user asks to see the command in the terminal or the command must affect the interactive shell, such as cd, export or a virtual environment. Read the terminal before typing into it, and do not type into a full-screen program or a prompt.
+		if has("run_shell_command") {
+			b.WriteString(`Shell commands are typed into the user's visible terminal, so read the terminal before typing and do not type while a full-screen program or an interactive prompt is open; ask the user to close it or answer it first.
 `)
 		}
 	}

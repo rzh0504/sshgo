@@ -28,16 +28,6 @@ const (
 	agentFileTimeout = 30 * time.Second
 )
 
-// agentDisplay is where the Agent shows: nowhere, docked in its own card
-// beside the terminal, or over the main card.
-type agentDisplay int
-
-const (
-	agentClosed agentDisplay = iota
-	agentDocked
-	agentPage
-)
-
 // agentState is the Agent's conversations and where it stands. The mu
 // keeps the engine's goroutine and the view apart; the fields after it
 // belong to the window's thread.
@@ -56,8 +46,7 @@ type agentState struct {
 	memoryMu    sync.Mutex
 	secrets     map[string]string
 
-	display           agentDisplay
-	pageFromDock      bool   // the full-card Agent returns to its dock
+	open              bool   // the Agent shows in its card
 	target            string // the connected host this conversation runs on
 	provider          string // the provider this conversation uses
 	model             string // the model this conversation uses
@@ -218,16 +207,8 @@ func (a *App) repaint() {
 	}
 }
 
-// agentOpen reports whether the Agent shows anywhere, docked or over the
-// main card.
-func (a *App) agentOpen() bool { return a.agent != nil && a.agent.display != agentClosed }
-
-// agentDocked reports whether the Agent shows in its card beside the
-// terminal.
-func (a *App) agentDocked() bool { return a.agent != nil && a.agent.display == agentDocked }
-
-// agentPageOpen reports whether the Agent covers the main card.
-func (a *App) agentPageOpen() bool { return a.agent != nil && a.agent.display == agentPage }
+// agentOpen reports whether the Agent's card shows beside the terminal.
+func (a *App) agentOpen() bool { return a.agent != nil && a.agent.open }
 
 func (a *App) closeAgentMenus() {
 	a.agent.modelMenuOpen = false
@@ -235,26 +216,21 @@ func (a *App) closeAgentMenus() {
 	a.agent.reasoningMenuOpen = false
 }
 
-// openAgentPage focuses the Agent over the main card. A page opened from
-// the dock returns there, and one opened from the sidebar returns to the
-// view it left.
-func (a *App) openAgentPage() {
-	switch a.agent.display {
-	case agentClosed:
-		a.agent.pageFromDock = false
-	case agentDocked:
-		a.agent.pageFromDock = true
+// revealAgent shows the Agent's card, leaving it as it is when it already
+// shows.
+func (a *App) revealAgent() {
+	if a.agent != nil {
+		a.agent.open = true
 	}
-	a.agent.display = agentPage
 }
 
-// closeAgent hides the Agent and gives the keyboard back to the terminal.
+// closeAgent hides the Agent's card and gives the keyboard back to the
+// terminal.
 func (a *App) closeAgent() {
 	if !a.agentOpen() {
 		return
 	}
-	a.agent.display = agentClosed
-	a.agent.pageFromDock = false
+	a.agent.open = false
 	a.closeAgentMenus()
 	a.focusWanted = a.selected
 	a.focusTerminal(a.selected)
@@ -262,20 +238,7 @@ func (a *App) closeAgent() {
 	a.repaint()
 }
 
-// closeAgentPage leaves the full-card Agent for the terminal, if it was
-// open there.
-func (a *App) closeAgentPage() {
-	if !a.agentPageOpen() {
-		return
-	}
-	a.agent.display = agentClosed
-	a.agent.pageFromDock = false
-	a.closeAgentMenus()
-	a.updateTitle()
-	a.repaint()
-}
-
-// toggleAgent shows the Agent beside the terminal, or hides it.
+// toggleAgent shows the Agent's card, or hides it.
 func (a *App) toggleAgent() {
 	if !a.state.AgentEnabled && !a.agentOpen() {
 		return
@@ -284,41 +247,10 @@ func (a *App) toggleAgent() {
 		a.closeAgent()
 		return
 	}
-	a.agent.display = agentDocked
-	a.agent.pageFromDock = false
+	a.revealAgent()
 	a.agent.focusComposer = true
 	a.updateTitle()
 	a.repaint()
-}
-
-// expandAgent shows the docked Agent over the main card.
-func (a *App) expandAgent() {
-	if !a.agentDocked() {
-		return
-	}
-	a.agent.pageFromDock = true
-	a.agent.display = agentPage
-	a.agent.focusComposer = true
-	a.updateTitle()
-	a.repaint()
-}
-
-// collapseAgentPage returns the full-card Agent to where it came from:
-// its dock, or the terminal.
-func (a *App) collapseAgentPage() {
-	if !a.agentPageOpen() {
-		return
-	}
-	fromDock := a.agent.pageFromDock
-	a.agent.pageFromDock = false
-	if fromDock {
-		a.agent.display = agentDocked
-		a.agent.focusComposer = true
-		a.updateTitle()
-		a.repaint()
-		return
-	}
-	a.closeAgent()
 }
 
 // newAgentChat starts a conversation at the empty composer.
@@ -336,7 +268,7 @@ func (a *App) newAgentChat() {
 	a.agent.target = ""
 	a.syncAgentModel(nil)
 	a.syncAgentReasoning(nil)
-	a.openAgentPage()
+	a.revealAgent()
 	a.agent.focusComposer = true
 	a.saveAgentIndex()
 	a.repaint()
@@ -386,7 +318,7 @@ func (a *App) selectAgentChat(id string) {
 	a.agent.mu.Unlock()
 	a.syncAgentModel(chat)
 	a.syncAgentReasoning(chat)
-	a.openAgentPage()
+	a.revealAgent()
 	a.agent.focusComposer = true
 	a.saveAgentIndex()
 	a.repaint()
@@ -630,7 +562,7 @@ func (a *App) startAgentTurn(text string, attachments []agent.Attachment) bool {
 				return a.reviewAgentTool(ctx, p)
 			},
 			Exec: func(ctx context.Context, hostID, command string) (agent.ToolResult, error) {
-				return a.execAgentCommand(ctx, hostID, command)
+				return a.runAgentTerminal(ctx, hostID, command)
 			},
 			ReadFile: func(ctx context.Context, hostID, path string, max int64) (agent.FileData, error) {
 				return a.readAgentFile(ctx, hostID, path, max)
@@ -643,9 +575,6 @@ func (a *App) startAgentTurn(text string, attachments []agent.Attachment) bool {
 			},
 			Terminal: func(ctx context.Context, hostID string, max int) (string, error) {
 				return a.readAgentTerminal(ctx, hostID, max)
-			},
-			TerminalRun: func(ctx context.Context, hostID, command string) (agent.ToolResult, error) {
-				return a.runAgentTerminal(ctx, hostID, command)
 			},
 			MemoryRead: func(ctx context.Context) (string, error) {
 				return a.readAgentMemory(ctx)
@@ -899,36 +828,6 @@ func (a *App) agentSession(ctx context.Context, hostID string) (*sshx.Session, e
 	}
 }
 
-// execAgentCommand runs command on a host that is connected now.
-func (a *App) execAgentCommand(ctx context.Context, hostID, command string) (agent.ToolResult, error) {
-	sess, err := a.agentSession(ctx, hostID)
-	if err != nil {
-		return agent.ToolResult{Error: err.Error()}, nil
-	}
-	start := time.Now()
-	runCtx, cancel := context.WithTimeout(ctx, agentTimeout)
-	defer cancel()
-	if err := runCtx.Err(); err != nil {
-		return agent.ToolResult{Error: "The command was stopped."}, nil
-	}
-	res, err := sess.Exec(runCtx, command)
-	out := agent.ToolResult{
-		Stdout:     res.Stdout,
-		Stderr:     res.Stderr,
-		ExitCode:   res.ExitCode,
-		DurationMS: time.Since(start).Milliseconds(),
-	}
-	switch {
-	case errors.Is(err, context.DeadlineExceeded):
-		out.Error = "The command timed out after 5 minutes."
-	case errors.Is(err, context.Canceled):
-		out.Error = "The command was stopped."
-	case err != nil:
-		out.Error = err.Error()
-	}
-	return out, nil
-}
-
 func (a *App) readAgentFile(ctx context.Context, hostID, path string, max int64) (agent.FileData, error) {
 	sess, err := a.agentSession(ctx, hostID)
 	if err != nil {
@@ -1129,8 +1028,8 @@ func (a *App) runAgentTerminal(ctx context.Context, hostID, command string) (age
 			return
 		}
 		h, ok := a.selectedHost()
-		if !ok || h.ID != hostID || a.agentPageOpen() {
-			ch <- started{err: "The terminal for this host is not visible. Show it beside the Agent to type there."}
+		if !ok || h.ID != hostID {
+			ch <- started{err: "The terminal for this host is not the one shown. Show its terminal before the Agent types there."}
 			return
 		}
 		if rt.agentRunning {
@@ -1304,15 +1203,14 @@ func (a *App) setAgentToolEnabled(name string, on bool) {
 // agentTools are the tools this app lets the Agent use now.
 func (a *App) agentTools() []agent.Tool {
 	return agent.Tools(agent.ToolOptions{
-		Shell:       a.agentToolEnabled("run_shell_command"),
-		ReadFile:    a.agentToolEnabled("read_file"),
-		WriteFile:   a.agentToolEnabled("write_file"),
-		ListDir:     a.agentToolEnabled("list_dir"),
-		Terminal:    a.agentToolEnabled("terminal_screen"),
-		TerminalRun: a.agentToolEnabled("run_in_terminal"),
-		Memory:      a.agentToolEnabled("memory"),
-		WebFetch:    a.agentToolEnabled("web_fetch"),
-		AskUser:     a.agentToolEnabled("ask_user"),
+		Shell:     a.agentToolEnabled("run_shell_command"),
+		ReadFile:  a.agentToolEnabled("read_file"),
+		WriteFile: a.agentToolEnabled("write_file"),
+		ListDir:   a.agentToolEnabled("list_dir"),
+		Terminal:  a.agentToolEnabled("terminal_screen"),
+		Memory:    a.agentToolEnabled("memory"),
+		WebFetch:  a.agentToolEnabled("web_fetch"),
+		AskUser:   a.agentToolEnabled("ask_user"),
 	})
 }
 

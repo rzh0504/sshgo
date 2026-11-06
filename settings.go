@@ -555,8 +555,7 @@ func (a *App) setAgentEnabled(on bool) {
 		if a.agent.busy {
 			a.stopAgent()
 		}
-		a.agent.display = agentClosed
-		a.agent.pageFromDock = false
+		a.agent.open = false
 		a.closeAgentMenus()
 		a.agentConnect = nil
 		a.agentDelete = nil
@@ -617,7 +616,6 @@ var builtinAgentTools = []agentToolSetting{
 	{"write_file", locales.SetAgentToolWriteFile, locales.SetAgentToolWriteFileDetail},
 	{"list_dir", locales.SetAgentToolListDir, locales.SetAgentToolListDirDetail},
 	{"terminal_screen", locales.SetAgentToolTerminal, locales.SetAgentToolTerminalDetail},
-	{"run_in_terminal", locales.SetAgentToolTerminalRun, locales.SetAgentToolTerminalRunDetail},
 	{"memory", locales.SetAgentToolMemory, locales.SetAgentToolMemoryDetail},
 	{"web_fetch", locales.SetAgentToolWeb, locales.SetAgentToolWebDetail},
 	{"ask_user", locales.SetAgentToolAsk, locales.SetAgentToolAskDetail},

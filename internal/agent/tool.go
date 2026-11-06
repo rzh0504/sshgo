@@ -50,7 +50,6 @@ type Env struct {
 	WriteFile   func(context.Context, string, []byte) error
 	ListDir     func(context.Context, string, int) (DirListing, error)
 	Terminal    func(context.Context, int) (string, error)
-	TerminalRun func(context.Context, string) (ToolResult, error)
 	MemoryRead  func(context.Context) (string, error)
 	MemoryWrite func(context.Context, string, bool) (int, error)
 	WebFetch    func(context.Context, WebRequest) (WebData, error)
@@ -138,11 +137,9 @@ type ToolOptions struct {
 	WriteFile bool
 	ListDir   bool
 	Terminal  bool
-	// TerminalRun offers typing a command into the visible terminal.
-	TerminalRun bool
-	Memory      bool
-	WebFetch    bool
-	AskUser     bool
+	Memory    bool
+	WebFetch  bool
+	AskUser   bool
 }
 
 // Tools builds the tools the options ask for. The result is never nil, so
@@ -164,9 +161,6 @@ func Tools(options ToolOptions) []Tool {
 	if options.Terminal {
 		tools = append(tools, terminalScreenTool())
 	}
-	if options.TerminalRun {
-		tools = append(tools, terminalRunTool())
-	}
 	if options.Memory {
 		tools = append(tools, memoryTool())
 	}
@@ -181,7 +175,7 @@ func Tools(options ToolOptions) []Tool {
 
 // BuiltinTools are the tools every conversation offers by default.
 func BuiltinTools() []Tool {
-	return Tools(ToolOptions{Shell: true, ReadFile: true, WriteFile: true, ListDir: true, Terminal: true, TerminalRun: true, Memory: true, WebFetch: true, AskUser: true})
+	return Tools(ToolOptions{Shell: true, ReadFile: true, WriteFile: true, ListDir: true, Terminal: true, Memory: true, WebFetch: true, AskUser: true})
 }
 
 // Prepare reads a tool call's arguments, keeping the leniency the app has

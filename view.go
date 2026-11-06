@@ -95,15 +95,11 @@ func (a *App) view(c *ui.Context) {
 		})
 		main := ui.Column(c).Grow(1).MinWidth(0).Padding(cardGap, cardGap, cardGap, a.chrome.mainPad).DragWindow()
 		main.Children(func() {
-			if a.agentPageOpen() {
-				a.card(c, pal, bar, shown)
-				return
-			}
 			ui.Row(c).Fill().MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 				ui.Column(c).Grow(1).MinWidth(0).Children(func() {
 					a.card(c, pal, bar, shown)
 				})
-				if a.agentDocked() {
+				if a.agentOpen() {
 					a.agentResize(c, pal)
 					a.agentPanel(c, pal)
 				}
@@ -383,11 +379,6 @@ func (a *App) hostRow(c *ui.Context, pal *palette, h store.Host, indent float32)
 	if (row.Pressed() || row.Clicked()) && !selected {
 		a.selectHost(h.ID)
 	}
-	if row.Clicked() && a.agentPageOpen() {
-		a.closeAgentPage()
-		a.focusTerminal(h.ID)
-		a.updateTitle()
-	}
 	if row.DoubleClicked() {
 		a.connect(h.ID)
 	}
@@ -497,18 +488,16 @@ func (a *App) agentPanel(c *ui.Context, pal *palette) {
 						SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
 				}
 			})
-			iconButton(c, "agent-expand", maximizeIcon, locales.ActionExpand(), pal, a.expandAgent)
 			iconButton(c, "agent-panel-close", closeIcon, locales.ActionClose(), pal, a.closeAgent)
 		})
 		ui.Column(c).Grow(1).MinHeight(0).Children(func() {
-			a.agentConversation(c, pal, a.agentSnapshot(), true)
+			a.agentConversation(c, pal, a.agentSnapshot())
 		})
 	})
 }
 
 func (a *App) card(c *ui.Context, pal *palette, bar ui.TitleBar, shown float32) {
 	h, hasHost := a.selectedHost()
-	agentPage := a.agentPageOpen()
 	dashboard := a.showsDashboard()
 	card := paned(ui.Column(c).Grow(1).MinHeight(0).Radius(14).Background(pal.card), pal).Clip()
 	card.Children(func() {
@@ -518,18 +507,12 @@ func (a *App) card(c *ui.Context, pal *palette, bar ui.TitleBar, shown float32) 
 					plainIconButton(c, "show-sidebar", sidebarIcon, locales.ToggleShowSidebar(), pal, a.toggleSidebar)
 				})
 			}
-			if agentPage {
-				plainIconButton(c, "agent-back", backIcon, locales.ActionBack(), pal, a.collapseAgentPage)
-				if title := a.agentCurrentTitle(); title != "" {
-					ui.Text(c, title).FontSize(12.5).TextColor(pal.textMuted).SingleLine().Ellipsis("…").
-						MaxWidth(260).Shrink(1).MinWidth(0).Margin(0, 0, 0, 8)
-				}
-			} else if hasHost && !dashboard {
+			if hasHost && !dashboard {
 				ui.Text(c, h.Name).FontSize(14).FontWeight(600).TextColor(pal.text).SingleLine().Ellipsis("…").
 					Shrink(1).MaxWidth(280).Margin(0, 0, 0, 8)
 			}
 			ui.Spacer(c)
-			if !agentPage && hasHost && !dashboard {
+			if hasHost && !dashboard {
 				if rt := a.runtimes[h.ID]; rt != nil && rt.agentRunning {
 					ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(1).MinWidth(0).Children(func() {
 						ui.Spinner(c).Size(11, 11)
@@ -538,12 +521,12 @@ func (a *App) card(c *ui.Context, pal *palette, bar ui.TitleBar, shown float32) 
 					})
 				}
 			}
-			if a.state.AgentEnabled && !agentPage && hasHost && !dashboard {
+			if a.state.AgentEnabled && hasHost && !dashboard {
 				if rt := a.runtimes[h.ID]; rt != nil && rt.state == connConnected {
 					iconButton(c, "agent-toggle", agentIcon, locales.AgentTogglePanel(), pal, a.toggleAgent)
 				}
 			}
-			if !agentPage && hasHost && !dashboard {
+			if hasHost && !dashboard {
 				if rt := a.runtimes[h.ID]; rt != nil && (rt.state == connFailed || rt.state == connEnded) {
 					iconButton(c, "reconnect", retryIcon, locales.ActionReconnect(), pal, func() { a.connect(h.ID) })
 				}
@@ -555,10 +538,6 @@ func (a *App) card(c *ui.Context, pal *palette, bar ui.TitleBar, shown float32) 
 }
 
 func (a *App) cardBody(c *ui.Context, pal *palette) {
-	if a.agentPageOpen() {
-		a.agentView(c, pal)
-		return
-	}
 	if a.showsDashboard() {
 		a.dashboard(c, pal)
 		return

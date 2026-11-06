@@ -212,7 +212,6 @@ func (a *App) selectedHost() (store.Host, bool) {
 }
 
 func (a *App) selectHost(id string) {
-	a.closeAgentPage()
 	if a.selected == id {
 		a.focusTerminal(id)
 		return
@@ -277,14 +276,6 @@ func (a *App) updateTitle() {
 	if a.win == nil {
 		return
 	}
-	if a.agentPageOpen() {
-		title := locales.AgentTitle() + " — sshgo"
-		if t := a.agentCurrentTitle(); t != "" {
-			title = t + " — " + locales.AgentTitle()
-		}
-		a.win.SetTitle(title)
-		return
-	}
 	if a.showsDashboard() {
 		a.win.SetTitle("sshgo")
 		return
@@ -302,9 +293,6 @@ func (a *App) updateTitle() {
 // showsDashboard reports whether the card holds the dashboard: no shell,
 // no connection on its way, and no failure to report.
 func (a *App) showsDashboard() bool {
-	if a.agentPageOpen() {
-		return false
-	}
 	h, ok := a.selectedHost()
 	if !ok {
 		return true
@@ -338,7 +326,6 @@ func (a *App) anyDialogOpen() bool {
 }
 
 func (a *App) connect(id string) {
-	a.closeAgentPage()
 	h, ok := a.state.Host(id)
 	if !ok {
 		return

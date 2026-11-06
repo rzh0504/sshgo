@@ -32,8 +32,6 @@ type Hooks struct {
 	ListDir func(ctx context.Context, hostID, path string, max int) (DirListing, error)
 	// Terminal reads at most max characters of the host's open terminal.
 	Terminal func(ctx context.Context, hostID string, max int) (string, error)
-	// TerminalRun types a command into the host's visible terminal.
-	TerminalRun func(ctx context.Context, hostID, command string) (ToolResult, error)
 	// MemoryRead reads the Agent's cross-chat notes.
 	MemoryRead func(ctx context.Context) (string, error)
 	// MemoryWrite replaces or appends to the notes.
@@ -269,12 +267,6 @@ func (e *Engine) envFor(host Host) Env {
 				return "", errors.New("this app cannot read the terminal")
 			}
 			return e.Hooks.Terminal(ctx, host.ID, max)
-		},
-		TerminalRun: func(ctx context.Context, command string) (ToolResult, error) {
-			if e.Hooks.TerminalRun == nil {
-				return ToolResult{Error: "this app cannot type in the terminal"}, nil
-			}
-			return e.Hooks.TerminalRun(ctx, host.ID, command)
 		},
 		MemoryRead: func(ctx context.Context) (string, error) {
 			if e.Hooks.MemoryRead == nil {

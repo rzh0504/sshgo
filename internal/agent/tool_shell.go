@@ -41,7 +41,7 @@ func ShellTool() llm.Tool {
 		Type: "function",
 		Function: llm.ToolFunction{
 			Name:        "run_shell_command",
-			Description: "Run one non-interactive shell command on the host this conversation is about. The user reviews it before it runs unless read-only actions may run by themselves, and sees its output.",
+			Description: "Type one complete, non-interactive shell command into the user's visible terminal and wait for it to finish. The user sees the command and its output there, and the shell keeps its state. The shell must be at a prompt, and the command cannot answer an interactive prompt.",
 			Parameters: map[string]any{
 				"type":                 "object",
 				"additionalProperties": false,
