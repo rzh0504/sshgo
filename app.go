@@ -43,7 +43,9 @@ const (
 
 	defaultAgentPanel = 380
 	minAgentPanel     = 300
-	maxAgentPanel     = 560
+	// maxAgentPanel is the cap until the split's width is known.
+	maxAgentPanel      = 560
+	maxAgentPanelShare = 0.5
 )
 
 // connectAttempt tells whether the app still wants a connection, which a
@@ -96,16 +98,17 @@ type App struct {
 	hostKey   *hostKeyState
 	confirm   *confirmState
 
-	chrome      chrome
-	sidebarDrag float32
-	agentDrag   float32
-	agentLock   string
-	termLock    ui.Handle
-	toast       string
-	menuBar     *mygo.Menu
-	focusWanted string
-	collapsed   map[string]bool
-	dashScroll  ui.ScrollState
+	chrome        chrome
+	sidebarDrag   float32
+	agentDrag     float32
+	agentRowWidth float32
+	agentLock     string
+	termLock      ui.Handle
+	toast         string
+	menuBar       *mygo.Menu
+	focusWanted   string
+	collapsed     map[string]bool
+	dashScroll    ui.ScrollState
 	// dashCollapsed is the dashboard's groups, apart from the sidebar's.
 	dashCollapsed map[string]bool
 	// tabEnter slides the sidebar's list in after its tab changed, toward
@@ -157,7 +160,7 @@ func (a *App) load() {
 	if s.AgentPanelWidth == 0 {
 		s.AgentPanelWidth = defaultAgentPanel
 	}
-	s.AgentPanelWidth = min(max(s.AgentPanelWidth, minAgentPanel), maxAgentPanel)
+	s.AgentPanelWidth = max(s.AgentPanelWidth, minAgentPanel)
 	if _, ok := s.Host(s.Selected); !ok {
 		s.Selected = ""
 		if len(s.Hosts) > 0 {
@@ -243,7 +246,20 @@ func (a *App) sidebarWidth() float32 {
 }
 
 func (a *App) agentPanelWidth() float32 {
-	return float32(math.Round(float64(min(max(a.state.AgentPanelWidth, minAgentPanel), maxAgentPanel))))
+	return a.clampAgentPanel(a.state.AgentPanelWidth)
+}
+
+// agentPanelMaxWidth is half of the space beside the sidebar, where the
+// split's width is known.
+func (a *App) agentPanelMaxWidth() float32 {
+	if a.agentRowWidth <= 0 {
+		return maxAgentPanel
+	}
+	return max(minAgentPanel, a.agentRowWidth*maxAgentPanelShare)
+}
+
+func (a *App) clampAgentPanel(width float32) float32 {
+	return float32(math.Round(float64(min(max(width, minAgentPanel), a.agentPanelMaxWidth()))))
 }
 
 func (a *App) toggleSidebar() {

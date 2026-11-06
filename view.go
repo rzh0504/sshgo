@@ -95,7 +95,8 @@ func (a *App) view(c *ui.Context) {
 		})
 		main := ui.Column(c).Grow(1).MinWidth(0).Padding(cardGap, cardGap, cardGap, a.chrome.mainPad).DragWindow()
 		main.Children(func() {
-			ui.Row(c).Fill().MinHeight(0).AlignItems(ui.Stretch).Children(func() {
+			split := ui.Row(c.Key("main-split")).Fill().MinHeight(0).AlignItems(ui.Stretch)
+			split.Children(func() {
 				ui.Column(c).Grow(1).MinWidth(0).Children(func() {
 					a.card(c, pal, bar, shown)
 				})
@@ -104,6 +105,7 @@ func (a *App) view(c *ui.Context) {
 					a.agentPanel(c, pal)
 				}
 			})
+			a.agentRowWidth = split.Bounds().W
 		})
 		if shown > 0.01 {
 			a.resizeHandle(c, pal, w)
@@ -456,13 +458,13 @@ func (a *App) agentResize(c *ui.Context, pal *palette) {
 			a.agentDrag = a.agentPanelWidth()
 		}
 		a.agentDrag -= dx
-		a.state.AgentPanelWidth = float32(math.Round(float64(min(max(a.agentDrag, minAgentPanel), maxAgentPanel))))
+		a.state.AgentPanelWidth = a.clampAgentPanel(a.agentDrag)
 	} else if a.agentDrag != 0 && !h.Pressed() {
 		a.agentDrag = 0
 		a.saveState()
 	}
 	if h.DoubleClicked() {
-		a.state.AgentPanelWidth = defaultAgentPanel
+		a.state.AgentPanelWidth = a.clampAgentPanel(defaultAgentPanel)
 		a.saveState()
 	}
 	h.Children(func() {
