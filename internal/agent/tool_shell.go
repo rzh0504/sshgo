@@ -36,12 +36,16 @@ func ParseShellArgs(raw string) (ShellArgs, error) {
 }
 
 // ShellTool is the shell command tool, as the model sees it.
-func ShellTool() llm.Tool {
+func ShellTool(interactive bool) llm.Tool {
+	description := "Run one complete, non-interactive shell command in an isolated SSH session for this host. The user's terminal is not touched, and changes to the shell's working directory or environment do not persist. The user sees the command and its output in the chat."
+	if interactive {
+		description = "Type one complete, non-interactive shell command into the user's visible terminal and wait for it to finish. The user sees the command and its output there, and the shell keeps its state. The terminal is locked while the command runs, and it can be interrupted with Control+C. The shell must be at a prompt, and the command cannot answer an interactive prompt."
+	}
 	return llm.Tool{
 		Type: "function",
 		Function: llm.ToolFunction{
 			Name:        "run_shell_command",
-			Description: "Type one complete, non-interactive shell command into the user's visible terminal and wait for it to finish. The user sees the command and its output there, and the shell keeps its state. The shell must be at a prompt, and the command cannot answer an interactive prompt.",
+			Description: description,
 			Parameters: map[string]any{
 				"type":                 "object",
 				"additionalProperties": false,
@@ -69,9 +73,9 @@ func ShellTool() llm.Tool {
 	}
 }
 
-func shellTool() Tool {
+func shellTool(interactive bool) Tool {
 	return Tool{
-		Definition: ShellTool(),
+		Definition: ShellTool(interactive),
 		Prepare: func(raw string) (Prepared, error) {
 			args, err := ParseShellArgs(raw)
 			if err != nil {

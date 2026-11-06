@@ -133,6 +133,9 @@ type State struct {
 	AgentAutoRunReadTools bool `json:"agentAutoRunReadTools,omitempty"`
 	// AgentNoStream waits for each reply to be complete before showing it.
 	AgentNoStream bool `json:"agentNoStream,omitempty"`
+	// AgentInteractive types the Agent's shell commands into the visible
+	// terminal, instead of an isolated session.
+	AgentInteractive bool `json:"agentInteractive,omitempty"`
 
 	// AgentNoTools turns every tool off. AgentDisabledTools names the ones
 	// turned off on their own; a tool not named is on.

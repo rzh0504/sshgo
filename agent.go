@@ -541,6 +541,7 @@ func (a *App) startAgentTurn(text string, attachments []agent.Attachment) bool {
 	a.repaint()
 	a.updateTitle()
 
+	interactive := a.state.AgentInteractive
 	engine := &agent.Engine{
 		Client: &llm.Client{
 			BaseURL:   provider.BaseURL,
@@ -548,9 +549,10 @@ func (a *App) startAgentTurn(text string, attachments []agent.Attachment) bool {
 			Model:     model,
 			Reasoning: reasoning,
 		},
-		Host:   host,
-		Tools:  a.agentTools(),
-		Policy: a.agentPolicy(),
+		Host:             host,
+		Tools:            a.agentTools(interactive),
+		Policy:           a.agentPolicy(),
+		InteractiveShell: interactive,
 		Hooks: agent.Hooks{
 			Messages: func(messages []*agent.Message) {
 				a.applyAgentMessages(chatID, messages)
@@ -562,7 +564,10 @@ func (a *App) startAgentTurn(text string, attachments []agent.Attachment) bool {
 				return a.reviewAgentTool(ctx, p)
 			},
 			Exec: func(ctx context.Context, hostID, command string) (agent.ToolResult, error) {
-				return a.runAgentTerminal(ctx, hostID, command)
+				if interactive {
+					return a.runAgentTerminal(ctx, hostID, command)
+				}
+				return a.execAgentCommand(ctx, hostID, command)
 			},
 			ReadFile: func(ctx context.Context, hostID, path string, max int64) (agent.FileData, error) {
 				return a.readAgentFile(ctx, hostID, path, max)
@@ -826,6 +831,37 @@ func (a *App) agentSession(ctx context.Context, hostID string) (*sshx.Session, e
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
+}
+
+// execAgentCommand runs command in a session of its own, beside the
+// interactive shell, so neither the terminal nor its shell state changes.
+func (a *App) execAgentCommand(ctx context.Context, hostID, command string) (agent.ToolResult, error) {
+	sess, err := a.agentSession(ctx, hostID)
+	if err != nil {
+		return agent.ToolResult{Error: err.Error()}, nil
+	}
+	start := time.Now()
+	runCtx, cancel := context.WithTimeout(ctx, agentTimeout)
+	defer cancel()
+	if err := runCtx.Err(); err != nil {
+		return agent.ToolResult{Error: "The command was stopped."}, nil
+	}
+	res, err := sess.Exec(runCtx, command)
+	out := agent.ToolResult{
+		Stdout:     res.Stdout,
+		Stderr:     res.Stderr,
+		ExitCode:   res.ExitCode,
+		DurationMS: time.Since(start).Milliseconds(),
+	}
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		out.Error = "The command timed out after 5 minutes."
+	case errors.Is(err, context.Canceled):
+		out.Error = "The command was stopped."
+	case err != nil:
+		out.Error = err.Error()
+	}
+	return out, nil
 }
 
 func (a *App) readAgentFile(ctx context.Context, hostID, path string, max int64) (agent.FileData, error) {
@@ -1201,16 +1237,17 @@ func (a *App) setAgentToolEnabled(name string, on bool) {
 }
 
 // agentTools are the tools this app lets the Agent use now.
-func (a *App) agentTools() []agent.Tool {
+func (a *App) agentTools(interactive bool) []agent.Tool {
 	return agent.Tools(agent.ToolOptions{
-		Shell:     a.agentToolEnabled("run_shell_command"),
-		ReadFile:  a.agentToolEnabled("read_file"),
-		WriteFile: a.agentToolEnabled("write_file"),
-		ListDir:   a.agentToolEnabled("list_dir"),
-		Terminal:  a.agentToolEnabled("terminal_screen"),
-		Memory:    a.agentToolEnabled("memory"),
-		WebFetch:  a.agentToolEnabled("web_fetch"),
-		AskUser:   a.agentToolEnabled("ask_user"),
+		Shell:            a.agentToolEnabled("run_shell_command"),
+		ShellInteractive: interactive,
+		ReadFile:         a.agentToolEnabled("read_file"),
+		WriteFile:        a.agentToolEnabled("write_file"),
+		ListDir:          a.agentToolEnabled("list_dir"),
+		Terminal:         a.agentToolEnabled("terminal_screen"),
+		Memory:           a.agentToolEnabled("memory"),
+		WebFetch:         a.agentToolEnabled("web_fetch"),
+		AskUser:          a.agentToolEnabled("ask_user"),
 	})
 }
 

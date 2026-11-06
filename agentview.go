@@ -393,6 +393,13 @@ func (a *App) agentCallCard(c *ui.Context, pal *palette, call *agent.ToolCall, s
 		if description != "" && description != command && description != path {
 			ui.Text(c, description).FontSize(12).TextColor(pal.textMuted).LineHeight(1.4)
 		}
+		if call.Name == "run_shell_command" && call.Status == agent.CallPending {
+			hint := locales.AgentShellIsolatedHint()
+			if a.state.AgentInteractive {
+				hint = locales.AgentShellInteractiveHint()
+			}
+			ui.Text(c, hint).FontSize(11.5).TextColor(pal.textFaint).LineHeight(1.35)
+		}
 		switch call.Status {
 		case agent.CallPending:
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Margin(2, 0, 0, 0).Children(func() {
@@ -656,8 +663,41 @@ func (a *App) agentComposer(c *ui.Context, pal *palette, snap agentSnap) {
 		}
 		ui.Row(c).FillWidth().Height(24).Shrink(0).Padding(0, 0, 0, 4).AlignItems(ui.Center).Children(func() {
 			a.agentHostPicker(c, pal, snap)
+			ui.Spacer(c)
+			a.agentInteractiveToggle(c, pal, snap)
 		})
 	})
+}
+
+// agentInteractiveToggle chooses whether the Agent's shell commands are
+// typed into the visible terminal, at the composer's bottom right.
+func (a *App) agentInteractiveToggle(c *ui.Context, pal *palette, snap agentSnap) {
+	on := a.state.AgentInteractive
+	fg := pal.textMuted
+	if on {
+		fg = pal.text
+	}
+	ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
+		ui.Text(c, locales.AgentInteractiveMode()).FontSize(11.5).TextColor(fg).
+			Tooltip(locales.AgentInteractiveDetail())
+		sw := toggle(c.Key("agent-interactive"), &on, pal).KeepFocus().
+			Tooltip(locales.AgentInteractiveDetail())
+		if snap.busy {
+			sw.Disabled(true)
+		}
+		if sw.Changed() {
+			a.setAgentInteractive(on)
+		}
+	})
+}
+
+func (a *App) setAgentInteractive(on bool) {
+	if a.state.AgentInteractive == on {
+		return
+	}
+	a.state.AgentInteractive = on
+	a.saveState()
+	a.repaint()
 }
 
 func (a *App) agentAttachButton(c *ui.Context, pal *palette) {

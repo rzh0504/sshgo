@@ -52,6 +52,9 @@ type Engine struct {
 	// Tools is what the model may call. Nil means BuiltinTools; an empty
 	// slice means none.
 	Tools []Tool
+	// InteractiveShell tells the model that shell commands type into the
+	// user's visible terminal.
+	InteractiveShell bool
 	// MaxRounds bounds how many tool rounds one prompt may take.
 	MaxRounds int
 }
@@ -66,7 +69,7 @@ func (e *Engine) Run(ctx context.Context, messages []*Message) error {
 	msgs := Sanitize(messages)
 	e.emit(msgs)
 	byName, definitions := e.toolSet()
-	system := SystemPromptTools(e.Host, definitionNames(definitions))
+	system := SystemPromptShell(e.Host, definitionNames(definitions), e.InteractiveShell)
 	rounds := e.MaxRounds
 	if rounds <= 0 {
 		rounds = 6

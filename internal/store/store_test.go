@@ -58,6 +58,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 		AgentModel:            "test-model",
 		AgentAutoRunSafe:      true,
 		AgentAutoRunReadTools: true,
+		AgentInteractive:      true,
 		AgentNoTools:          true,
 		AgentDisabledTools:    []string{"read_file"},
 		AgentProviders: []AgentProvider{
@@ -85,6 +86,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 		got.ConfirmQuit != want.ConfirmQuit || got.AutoConnect != want.AutoConnect ||
 		got.AgentBaseURL != want.AgentBaseURL || got.AgentModel != want.AgentModel ||
 		got.AgentAutoRunSafe != want.AgentAutoRunSafe || got.AgentAutoRunReadTools != want.AgentAutoRunReadTools ||
+		got.AgentInteractive != want.AgentInteractive ||
 		got.AgentNoTools != want.AgentNoTools ||
 		!slices.Equal(got.AgentDisabledTools, want.AgentDisabledTools) ||
 		len(got.AgentProviders) != 1 || got.AgentProviders[0].ID != "p1" ||

@@ -13,6 +13,12 @@ func SystemPrompt(host Host) string {
 // SystemPromptTools is the instructions for a conversation that offers
 // these tools, which may be none.
 func SystemPromptTools(host Host, tools []string) string {
+	return SystemPromptShell(host, tools, false)
+}
+
+// SystemPromptShell is the instructions for a conversation whose shell
+// commands either type into the visible terminal or run isolated.
+func SystemPromptShell(host Host, tools []string, interactive bool) string {
 	has := func(name string) bool {
 		for _, tool := range tools {
 			if tool == name {
@@ -49,7 +55,11 @@ This conversation has no tools. Answer from the conversation and the host inform
 You have these tools:
 `)
 		if has("run_shell_command") {
-			b.WriteString("- run_shell_command types one complete, non-interactive POSIX shell command into the user's visible terminal and waits for it to finish. The user sees the command and its output there, and the shell keeps its state. The shell must be at a prompt, and the command cannot answer an interactive prompt.\n")
+			if interactive {
+				b.WriteString("- run_shell_command types one complete, non-interactive POSIX shell command into the user's visible terminal and waits for it to finish. The user sees the command and its output there, and the shell keeps its state. The shell must be at a prompt, the terminal is locked while the command runs, and the command cannot answer an interactive prompt.\n")
+			} else {
+				b.WriteString("- run_shell_command runs one complete, non-interactive POSIX shell command in an isolated SSH session. The user's terminal is not touched, and changes to its working directory or environment do not persist. The user sees the command and its output in the chat.\n")
+			}
 		}
 		if has("read_file") {
 			b.WriteString("- read_file reads a UTF-8 text file at an absolute path. At most 128 KiB is returned.\n")
@@ -98,8 +108,13 @@ Propose exactly one tool call at a time. Every action is shown to the user for r
 Prefer read-only inspection before changes. Avoid interactive commands and password prompts; you cannot answer them.
 `)
 		if has("run_shell_command") {
-			b.WriteString(`Shell commands are typed into the user's visible terminal, so read the terminal before typing and do not type while a full-screen program or an interactive prompt is open; ask the user to close it or answer it first.
+			if interactive {
+				b.WriteString(`Shell commands are typed into the user's visible terminal, so read the terminal before typing and do not type while a full-screen program or an interactive prompt is open; ask the user to close it or answer it first.
 `)
+			} else {
+				b.WriteString(`Shell commands run in an isolated session, so they do not affect the user's terminal or its shell state. Read the terminal when what the user sees matters.
+`)
+			}
 		}
 	}
 	if has("run_shell_command") {

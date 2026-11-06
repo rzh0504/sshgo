@@ -2134,6 +2134,46 @@ func (msgs Messages) AgentPlaceholder() string {
 	return Catalog.Format(msgs.locale, "agentPlaceholder", nil)
 }
 
+// AgentInteractiveMode says "Interactive mode"
+// in the language the app shows.
+func AgentInteractiveMode() string { return In(i18n.Locale()).AgentInteractiveMode() }
+
+// AgentInteractiveMode says "Interactive mode"
+// in the language of msgs.
+func (msgs Messages) AgentInteractiveMode() string {
+	return Catalog.Format(msgs.locale, "agentInteractiveMode", nil)
+}
+
+// AgentInteractiveDetail says "Off: commands run in an isolated session without touching your terminal. On: commands are typed into the visible term…"
+// in the language the app shows.
+func AgentInteractiveDetail() string { return In(i18n.Locale()).AgentInteractiveDetail() }
+
+// AgentInteractiveDetail says "Off: commands run in an isolated session without touching your terminal. On: commands are typed into the visible term…"
+// in the language of msgs.
+func (msgs Messages) AgentInteractiveDetail() string {
+	return Catalog.Format(msgs.locale, "agentInteractiveDetail", nil)
+}
+
+// AgentShellIsolatedHint says "Runs in an isolated session; your terminal is not touched."
+// in the language the app shows.
+func AgentShellIsolatedHint() string { return In(i18n.Locale()).AgentShellIsolatedHint() }
+
+// AgentShellIsolatedHint says "Runs in an isolated session; your terminal is not touched."
+// in the language of msgs.
+func (msgs Messages) AgentShellIsolatedHint() string {
+	return Catalog.Format(msgs.locale, "agentShellIsolatedHint", nil)
+}
+
+// AgentShellInteractiveHint says "Types this command into your visible terminal."
+// in the language the app shows.
+func AgentShellInteractiveHint() string { return In(i18n.Locale()).AgentShellInteractiveHint() }
+
+// AgentShellInteractiveHint says "Types this command into your visible terminal."
+// in the language of msgs.
+func (msgs Messages) AgentShellInteractiveHint() string {
+	return Catalog.Format(msgs.locale, "agentShellInteractiveHint", nil)
+}
+
 // AgentSend says "Send"
 // in the language the app shows.
 func AgentSend() string { return In(i18n.Locale()).AgentSend() }

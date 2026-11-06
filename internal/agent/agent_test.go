@@ -42,6 +42,18 @@ func TestSystemPromptWithoutTools(t *testing.T) {
 	}
 }
 
+func TestSystemPromptShellModes(t *testing.T) {
+	host := Host{ID: "h1", Name: "web"}
+	isolated := SystemPromptShell(host, []string{"run_shell_command"}, false)
+	if !strings.Contains(isolated, "isolated SSH session") {
+		t.Fatalf("isolated prompt = %s", isolated)
+	}
+	interactive := SystemPromptShell(host, []string{"run_shell_command"}, true)
+	if !strings.Contains(interactive, "visible terminal") {
+		t.Fatalf("interactive prompt = %s", interactive)
+	}
+}
+
 func TestLimitOutput(t *testing.T) {
 	out, errOut, truncated := LimitOutput(strings.Repeat("a", 100), strings.Repeat("b", 100), 80)
 	if !truncated {

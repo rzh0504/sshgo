@@ -132,14 +132,16 @@ type FileData struct {
 
 // ToolOptions chooses what a conversation offers.
 type ToolOptions struct {
-	Shell     bool
-	ReadFile  bool
-	WriteFile bool
-	ListDir   bool
-	Terminal  bool
-	Memory    bool
-	WebFetch  bool
-	AskUser   bool
+	Shell bool
+	// ShellInteractive types shell commands into the visible terminal.
+	ShellInteractive bool
+	ReadFile         bool
+	WriteFile        bool
+	ListDir          bool
+	Terminal         bool
+	Memory           bool
+	WebFetch         bool
+	AskUser          bool
 }
 
 // Tools builds the tools the options ask for. The result is never nil, so
@@ -147,7 +149,7 @@ type ToolOptions struct {
 func Tools(options ToolOptions) []Tool {
 	tools := make([]Tool, 0, 8)
 	if options.Shell {
-		tools = append(tools, shellTool())
+		tools = append(tools, shellTool(options.ShellInteractive))
 	}
 	if options.ReadFile {
 		tools = append(tools, readFileTool())
