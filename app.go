@@ -12,7 +12,6 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/terminal"
@@ -580,7 +579,7 @@ func (a *App) beginConnect(h store.Host, auth connectAuth) {
 				if rt.integrationCancel != nil {
 					rt.integrationCancel()
 				}
-				watchCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+				watchCtx, cancel := context.WithCancel(context.Background())
 				rt.integrationCancel = cancel
 				rt.integration = false
 				go a.watchShellIntegration(h.ID, tap, watchCtx)
@@ -600,16 +599,35 @@ func (a *App) beginConnect(h store.Host, auth connectAuth) {
 }
 
 // watchShellIntegration looks for the first OSC 133 prompt mark the shell
-// emits, so commands can use its command boundaries instead of markers.
+// emits, scanning only each new piece of output so it can wait for the
+// whole session without rescanning the scrollback.
 func (a *App) watchShellIntegration(hostID string, tap *sshx.Tap, ctx context.Context) {
-	if _, _, _, err := tap.WaitFor(ctx, 0, "\x1b]133;A"); err != nil {
-		return
-	}
-	a.update(func() {
-		if rt := a.runtimes[hostID]; rt != nil && rt.tap == tap {
-			rt.integration = true
+	const marker = "\x1b]133;A"
+	var from int64
+	pending := ""
+	for {
+		data, _, end, err := tap.WaitForData(ctx, from)
+		if len(data) > 0 {
+			text := pending + string(data)
+			if strings.Contains(text, marker) {
+				a.update(func() {
+					if rt := a.runtimes[hostID]; rt != nil && rt.tap == tap {
+						rt.integration = true
+					}
+				})
+				return
+			}
+			if len(text) >= len(marker) {
+				pending = text[len(text)-(len(marker)-1):]
+			} else {
+				pending = text
+			}
+			from = end
 		}
-	})
+		if err != nil {
+			return
+		}
+	}
 }
 
 // resetRuntime lets go of a host's terminal and session, if it has them,

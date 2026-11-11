@@ -146,6 +146,49 @@ func (t *Tap) WaitForSequence(ctx context.Context, from int64, marker, end strin
 	}
 }
 
+// WaitForData waits until more than from bytes have been read, then
+// returns what was kept from there, whether bytes were lost, and the
+// position after them.
+func (t *Tap) WaitForData(ctx context.Context, from int64) ([]byte, bool, int64, error) {
+	for {
+		t.mu.Lock()
+		start := max(from, t.base)
+		lost := from < t.base
+		off := int(start - t.base)
+		if off > len(t.buf) {
+			off = len(t.buf)
+		}
+		total := t.total
+		if total > start {
+			data := append([]byte(nil), t.buf[off:]...)
+			t.mu.Unlock()
+			return data, lost, total, nil
+		}
+		if t.closed {
+			data := append([]byte(nil), t.buf[off:]...)
+			t.mu.Unlock()
+			return data, lost, total, io.EOF
+		}
+		notify := t.notify
+		t.mu.Unlock()
+		select {
+		case <-notify:
+		case <-ctx.Done():
+			t.mu.Lock()
+			start := max(from, t.base)
+			lost := from < t.base
+			off := int(start - t.base)
+			if off > len(t.buf) {
+				off = len(t.buf)
+			}
+			data := append([]byte(nil), t.buf[off:]...)
+			total := t.total
+			t.mu.Unlock()
+			return data, lost, total, ctx.Err()
+		}
+	}
+}
+
 // WaitForOSC waits for an OSC sequence that starts with prefix through its
 // BEL or ST terminator.
 func (t *Tap) WaitForOSC(ctx context.Context, from int64, prefix string) ([]byte, bool, int64, error) {

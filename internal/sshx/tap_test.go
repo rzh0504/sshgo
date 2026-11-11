@@ -173,3 +173,28 @@ func TestTapWakesEveryWaiter(t *testing.T) {
 		}
 	}
 }
+
+func TestTapWaitForData(t *testing.T) {
+	reader, writer := net.Pipe()
+	defer writer.Close()
+	tap := NewTap(reader, 128)
+	defer tap.Close()
+	go io.Copy(io.Discard, tap)
+	release := make(chan struct{})
+	go func() {
+		writer.Write([]byte("one"))
+		<-release
+		writer.Write([]byte("two"))
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	first, _, end, err := tap.WaitForData(ctx, 0)
+	if err != nil || string(first) != "one" {
+		t.Fatalf("first = %q, %v", first, err)
+	}
+	close(release)
+	second, _, _, err := tap.WaitForData(ctx, end)
+	if err != nil || string(second) != "two" {
+		t.Fatalf("second = %q, %v", second, err)
+	}
+}
