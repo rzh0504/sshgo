@@ -516,9 +516,13 @@ func (a *App) card(c *ui.Context, pal *palette, bar ui.TitleBar, shown float32) 
 			ui.Spacer(c)
 			if hasHost && !dashboard {
 				if rt := a.runtimes[h.ID]; rt != nil && rt.agentRunning {
+					label, fg := locales.AgentTerminalBusy(), pal.textMuted
+					if rt.agentUnknown {
+						label, fg = locales.AgentTerminalStale(), pal.attention
+					}
 					ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(1).MinWidth(0).Children(func() {
 						ui.Spinner(c).Size(11, 11)
-						ui.Text(c, locales.AgentTerminalBusy()).FontSize(11.5).TextColor(pal.textMuted).
+						ui.Text(c, label).FontSize(11.5).TextColor(fg).
 							SingleLine().Ellipsis("…").Shrink(1).MinWidth(0).Tooltip(locales.AgentTerminalStop())
 					})
 				}
@@ -558,6 +562,8 @@ func (a *App) cardBody(c *ui.Context, pal *palette) {
 						rt.term.Send([]byte{3})
 					}
 					stopAgentCommand(rt)
+					rt.agentRunning = false
+					rt.agentUnknown = false
 				}
 				return true
 			})

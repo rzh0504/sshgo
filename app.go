@@ -69,6 +69,8 @@ type hostRuntime struct {
 	attempt    *connectAttempt
 	// agentRunning is set while the Agent is typing in the terminal.
 	agentRunning bool
+	// agentUnknown says a command outlived its wait and may still run.
+	agentUnknown bool
 	// agentStop ends the wait for a command the user interrupts.
 	agentStop chan struct{}
 }
@@ -338,7 +340,8 @@ func (a *App) anyDialogOpen() bool {
 	return (a.editor != nil && a.editor.open) || (a.groupEdit != nil && a.groupEdit.open) ||
 		(a.password != nil && a.password.open) || (a.keyPass != nil && a.keyPass.open) ||
 		(a.hostKey != nil && a.hostKey.open) || (a.confirm != nil && a.confirm.open) ||
-		(a.agentDelete != nil && a.agentDelete.open) || (a.agentConnect != nil && a.agentConnect.open)
+		(a.agentDelete != nil && a.agentDelete.open) || (a.agentConnect != nil && a.agentConnect.open) ||
+		a.agent.bypassConfirm
 }
 
 func (a *App) connect(id string) {
@@ -525,6 +528,7 @@ func (a *App) beginConnect(h store.Host, auth connectAuth) {
 					rt.ssh = nil
 					rt.tap = nil
 					rt.agentRunning = false
+					rt.agentUnknown = false
 					rt.agentStop = nil
 				})
 			},
@@ -592,6 +596,7 @@ func (a *App) resetRuntime(id string) {
 	term, sess := rt.term, rt.ssh
 	rt.term, rt.ssh, rt.tap = nil, nil, nil
 	rt.agentRunning = false
+	rt.agentUnknown = false
 	rt.agentStop = nil
 	rt.state = connIdle
 	rt.err = ""

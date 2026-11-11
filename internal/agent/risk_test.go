@@ -102,4 +102,8 @@ func TestPolicyAllows(t *testing.T) {
 	if !(Policy{Bypass: true}).Allows(Prepared{Auto: AutoNone, Risk: RiskDestructive}) {
 		t.Fatal("bypass did not run a destructive action unattended")
 	}
+	always := Prepared{Auto: AutoNone, Risk: RiskDestructive, AlwaysAsk: true}
+	if (Policy{Bypass: true}).Allows(always) {
+		t.Fatal("bypass ran a call that always asks")
+	}
 }

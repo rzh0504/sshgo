@@ -2104,6 +2104,16 @@ func (msgs Messages) AgentTerminalBusy() string {
 	return Catalog.Format(msgs.locale, "agentTerminalBusy", nil)
 }
 
+// AgentTerminalStale says "Command may still be running"
+// in the language the app shows.
+func AgentTerminalStale() string { return In(i18n.Locale()).AgentTerminalStale() }
+
+// AgentTerminalStale says "Command may still be running"
+// in the language of msgs.
+func (msgs Messages) AgentTerminalStale() string {
+	return Catalog.Format(msgs.locale, "agentTerminalStale", nil)
+}
+
 // AgentTerminalStop says "Press Control+C to stop"
 // in the language the app shows.
 func AgentTerminalStop() string { return In(i18n.Locale()).AgentTerminalStop() }
@@ -2242,6 +2252,52 @@ func AgentApprovalBypassDetail() string { return In(i18n.Locale()).AgentApproval
 // in the language of msgs.
 func (msgs Messages) AgentApprovalBypassDetail() string {
 	return Catalog.Format(msgs.locale, "agentApprovalBypassDetail", nil)
+}
+
+// AgentApprovalBypassConfirmTitle says "Enable full access?"
+// in the language the app shows.
+func AgentApprovalBypassConfirmTitle() string {
+	return In(i18n.Locale()).AgentApprovalBypassConfirmTitle()
+}
+
+// AgentApprovalBypassConfirmTitle says "Enable full access?"
+// in the language of msgs.
+func (msgs Messages) AgentApprovalBypassConfirmTitle() string {
+	return Catalog.Format(msgs.locale, "agentApprovalBypassConfirmTitle", nil)
+}
+
+// AgentApprovalBypassConfirmDetail says "The Agent will run commands, write files and access the network without asking. Use it only for a conversation you tr…"
+// in the language the app shows.
+func AgentApprovalBypassConfirmDetail() string {
+	return In(i18n.Locale()).AgentApprovalBypassConfirmDetail()
+}
+
+// AgentApprovalBypassConfirmDetail says "The Agent will run commands, write files and access the network without asking. Use it only for a conversation you tr…"
+// in the language of msgs.
+func (msgs Messages) AgentApprovalBypassConfirmDetail() string {
+	return Catalog.Format(msgs.locale, "agentApprovalBypassConfirmDetail", nil)
+}
+
+// AgentApprovalBypassConfirmAction says "Enable full access"
+// in the language the app shows.
+func AgentApprovalBypassConfirmAction() string {
+	return In(i18n.Locale()).AgentApprovalBypassConfirmAction()
+}
+
+// AgentApprovalBypassConfirmAction says "Enable full access"
+// in the language of msgs.
+func (msgs Messages) AgentApprovalBypassConfirmAction() string {
+	return Catalog.Format(msgs.locale, "agentApprovalBypassConfirmAction", nil)
+}
+
+// AgentApprovalInteractiveNote says "Interactive mode is on, so every shell command still asks first."
+// in the language the app shows.
+func AgentApprovalInteractiveNote() string { return In(i18n.Locale()).AgentApprovalInteractiveNote() }
+
+// AgentApprovalInteractiveNote says "Interactive mode is on, so every shell command still asks first."
+// in the language of msgs.
+func (msgs Messages) AgentApprovalInteractiveNote() string {
+	return Catalog.Format(msgs.locale, "agentApprovalInteractiveNote", nil)
 }
 
 // AgentShellIsolatedHint says "Runs in an isolated session; your terminal is not touched."

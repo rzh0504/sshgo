@@ -86,7 +86,7 @@ You have these tools:
 Propose exactly one tool call at a time. Actions run according to the user's approval mode; never claim an action ran until its result has been given to you.
 `)
 		if has("run_shell_command") {
-			b.WriteString(`Set safe_to_run=true only when the command is clearly read-only, idempotent and non-destructive. Set destructive=true when it could lose data or take a service down. The app keeps its own list of dangerous commands and asks when either of you says so, so use these flags for what a list cannot see: a path that matters, a script whose name says nothing about what it does.
+			b.WriteString(`Set safe_to_run=true only when the command is clearly read-only, idempotent and non-destructive. Set destructive=true when it could lose data or take a service down. The app keeps its own list of dangerous commands, which can require approval in modes that ask, so use these flags for what a list cannot see: a path that matters, a script whose name says nothing about what it does.
 `)
 		}
 		if has("memory") {

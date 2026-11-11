@@ -20,6 +20,9 @@ type Policy struct {
 
 // Allows says whether the call may run without asking.
 func (p Policy) Allows(prep Prepared) bool {
+	if prep.AlwaysAsk {
+		return false
+	}
 	if p.Bypass {
 		return true
 	}

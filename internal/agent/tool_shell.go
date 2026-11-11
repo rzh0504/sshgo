@@ -85,13 +85,18 @@ func shellTool(interactive bool) Tool {
 			if args.Destructive {
 				risk = RiskDestructive
 			}
+			auto := AutoReadCommand
+			if interactive {
+				auto = AutoNone
+			}
 			return Prepared{
 				Summary:     args.Command,
 				Description: args.Description,
 				Command:     args.Command,
 				Risk:        risk,
-				Auto:        AutoReadCommand,
+				Auto:        auto,
 				ModelSafe:   args.SafeToRun,
+				AlwaysAsk:   interactive,
 				Run: func(ctx context.Context, env Env) (ToolResult, error) {
 					if env.Shell == nil {
 						return ToolResult{Error: "This app cannot run commands."}, nil

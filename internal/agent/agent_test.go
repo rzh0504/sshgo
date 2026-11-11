@@ -23,6 +23,24 @@ func TestParseShellArgsLenient(t *testing.T) {
 	}
 }
 
+func TestInteractiveShellAlwaysAsks(t *testing.T) {
+	raw := `{"command":"ls","description":"list","safe_to_run":true,"destructive":false}`
+	interactive, err := shellTool(true).Prepare(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !interactive.AlwaysAsk || interactive.Auto != AutoNone {
+		t.Fatalf("interactive shell = %+v", interactive)
+	}
+	isolated, err := shellTool(false).Prepare(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if isolated.AlwaysAsk || isolated.Auto != AutoReadCommand {
+		t.Fatalf("isolated shell = %+v", isolated)
+	}
+}
+
 func TestSystemPromptNamesTheHost(t *testing.T) {
 	prompt := SystemPrompt(Host{ID: "h1", Name: "web", Address: "me@web:22", OS: "linux"})
 	for _, want := range []string{`"id":"h1"`, `"name":"web"`, `"address":"me@web:22"`, "about this host", "another host"} {

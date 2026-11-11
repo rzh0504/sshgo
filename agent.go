@@ -55,6 +55,7 @@ type agentState struct {
 	hostMenuOpen      bool
 	reasoningMenuOpen bool
 	modeMenuOpen      bool
+	bypassConfirm     bool
 	focusComposer     bool
 	composer          ui.Handle
 	draft             ui.TextBuffer
@@ -1065,9 +1066,9 @@ func (a *App) runAgentTerminal(ctx context.Context, hostID, command string) (age
 			ch <- started{err: "The terminal for this host is not connected."}
 			return
 		}
-		h, ok := a.selectedHost()
-		if !ok || h.ID != hostID {
-			ch <- started{err: "The terminal for this host is not the one shown. Show its terminal before the Agent types there."}
+		h, ok := a.state.Host(hostID)
+		if !ok {
+			ch <- started{err: "This conversation's host is not in the host list."}
 			return
 		}
 		if rt.agentRunning {
@@ -1077,6 +1078,11 @@ func (a *App) runAgentTerminal(ctx context.Context, hostID, command string) (age
 		if len(rt.term.History()) == 0 && len(rt.term.Text()) > 0 {
 			ch <- started{err: "A full-screen program is open in the terminal. Close it before the Agent types there."}
 			return
+		}
+		if a.selected != h.ID {
+			a.selected = h.ID
+			a.saveState()
+			a.updateTitle()
 		}
 		rt.agentRunning = true
 		stop := make(chan struct{})
@@ -1102,12 +1108,20 @@ func (a *App) runAgentTerminal(ctx context.Context, hostID, command string) (age
 	if st.err != "" {
 		return agent.ToolResult{Error: st.err}, nil
 	}
-	defer a.update(func() {
-		if rt := a.runtimes[hostID]; rt != nil {
-			rt.agentRunning = false
-			rt.agentStop = nil
+	// A timed-out command may still run, so its lock stays until the user
+	// stops it with Control+C.
+	keepLock := false
+	defer func() {
+		if keepLock {
+			return
 		}
-	})
+		a.update(func() {
+			if rt := a.runtimes[hostID]; rt != nil {
+				rt.agentRunning = false
+				rt.agentStop = nil
+			}
+		})
+	}()
 
 	start := time.Now()
 	runCtx, cancel := context.WithTimeout(ctx, agentTimeout)
@@ -1134,8 +1148,14 @@ func (a *App) runAgentTerminal(ctx context.Context, hostID, command string) (age
 		res.ExitCode = -1
 		res.Error = "The command finished, but its exit code could not be read."
 	case errors.Is(waitErr, context.DeadlineExceeded):
+		keepLock = true
+		a.update(func() {
+			if rt := a.runtimes[hostID]; rt != nil {
+				rt.agentUnknown = true
+			}
+		})
 		res.ExitCode = -1
-		res.Error = "The command did not finish within 5 minutes. It may still be running in the terminal."
+		res.Error = "The command did not finish within 5 minutes. It may still be running in the terminal, which stays locked until Control+C is pressed."
 	case ctx.Err() != nil:
 		res.ExitCode = -1
 		res.Error = "The command was stopped."

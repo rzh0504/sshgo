@@ -202,6 +202,7 @@ func (a *App) dialogs(c *ui.Context, pal *palette) {
 	a.agentDeleteView(c, pal)
 	a.agentConnectView(c, pal)
 	a.agentAskView(c, pal)
+	a.agentBypassConfirmView(c, pal)
 }
 
 func dialogHead(c *ui.Context, pal *palette, title, detail string) {

@@ -37,9 +37,12 @@ type Prepared struct {
 	Risk        Risk
 	Auto        AutoClass
 	ModelSafe   bool // used by AutoReadCommand
-	Direct      bool // asks the user itself, so it skips the review card
-	Run         func(context.Context, Env) (ToolResult, error)
-	Format      func(Host, ToolResult) string
+	// AlwaysAsk keeps the call from running without review, whatever the
+	// policy, as a command typed into the user's terminal does.
+	AlwaysAsk bool
+	Direct    bool // asks the user itself, so it skips the review card
+	Run       func(context.Context, Env) (ToolResult, error)
+	Format    func(Host, ToolResult) string
 }
 
 // Env is how a tool reaches the conversation's host.

@@ -85,8 +85,12 @@ func (a *App) setAgentApproval(mode string) {
 func (a *App) agentApprovalPicker(c *ui.Context, pal *palette, snap agentSnap) {
 	mode := a.approvalMode()
 	fg := approvalColor(pal, mode)
+	tip := approvalDetail(mode)
+	if a.state.AgentInteractive {
+		tip += "\n" + locales.AgentApprovalInteractiveNote()
+	}
 	b := ui.ButtonBase(c.Key("agent-approval")).Height(26).Padding(0, 6).Radius(7).Gap(5).
-		AlignItems(ui.Center).Label(approvalName(mode)).Tooltip(approvalDetail(mode)).
+		AlignItems(ui.Center).Label(approvalName(mode)).Tooltip(tip).
 		Cursor(ui.CursorPointer).KeepFocus()
 	if snap.busy {
 		b.Disabled(true)
@@ -125,6 +129,37 @@ func (a *App) agentApprovalPicker(c *ui.Context, pal *palette, snap agentSnap) {
 		panel.AttachTo(b, ui.AnchorBottomLeft, ui.AnchorTopLeft).Margin(6, 0, 0, 0)
 		a.agentApprovalMenu(c, pal, panel)
 	})
+}
+
+// agentBypassConfirmView asks before full access turns every tool's
+// approval off.
+func (a *App) agentBypassConfirmView(c *ui.Context, pal *palette) {
+	if !a.agent.bypassConfirm {
+		return
+	}
+	confirmed := false
+	ui.DialogBase(c.Key("agent-bypass-confirm"), &a.agent.bypassConfirm, func(backdrop, panel ui.Element) {
+		backdrop.Background(pal.overlay)
+		floating(panel.Width(420).Padding(22).Gap(14).Radius(14).Background(pal.popover), pal).
+			Label(locales.AgentApprovalBypassConfirmTitle())
+		dialogHead(c, pal, locales.AgentApprovalBypassConfirmTitle(), locales.AgentApprovalBypassConfirmDetail())
+		if a.state.AgentInteractive {
+			ui.Text(c, locales.AgentApprovalInteractiveNote()).FontSize(12).TextColor(pal.textFaint).LineHeight(1.35)
+		}
+		ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
+			if button(c, "agent-bypass-cancel", locales.ActionCancel(), "esc", false, pal) ||
+				c.Shortcut(0, ui.KeyEscape) {
+				a.agent.bypassConfirm = false
+			}
+			if dangerButton(c, "agent-bypass-enable", locales.AgentApprovalBypassConfirmAction(), pal) {
+				confirmed = true
+				a.agent.bypassConfirm = false
+			}
+		})
+	})
+	if !a.agent.bypassConfirm && confirmed {
+		a.setAgentApproval(store.ApprovalBypass)
+	}
 }
 
 func (a *App) agentApprovalMenu(c *ui.Context, pal *palette, panel ui.Element) {
@@ -167,8 +202,17 @@ func (a *App) agentApprovalMenu(c *ui.Context, pal *palette, panel ui.Element) {
 				})
 				if row.Clicked() {
 					a.agent.modeMenuOpen = false
+					if mode == store.ApprovalBypass && a.approvalMode() != store.ApprovalBypass {
+						a.agent.bypassConfirm = true
+						a.repaint()
+						return
+					}
 					a.setAgentApproval(mode)
 				}
+			}
+			if a.state.AgentInteractive {
+				ui.Text(c, locales.AgentApprovalInteractiveNote()).FontSize(11).TextColor(pal.textFaint).
+					LineHeight(1.3).Wrap().Padding(4, 10, 6, 10)
 			}
 		})
 	})

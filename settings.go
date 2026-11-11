@@ -554,6 +554,7 @@ func (a *App) setAgentEnabled(on bool) {
 		}
 		a.agent.open = false
 		a.closeAgentMenus()
+		a.agent.bypassConfirm = false
 		a.agentConnect = nil
 		a.agentDelete = nil
 		a.providerEdit = nil
