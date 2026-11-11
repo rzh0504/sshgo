@@ -1153,9 +1153,9 @@ func (a *App) runAgentTerminal(ctx context.Context, hostID, command string) (age
 	var waitErr error
 	var parsed termctl.Result
 	if st.integration {
-		data, _, _, err := st.tap.WaitForOSC(runCtx, st.position, "\x1b]133;D")
+		data, _, _, err := st.tap.WaitForOSC(runCtx, st.position, "\x1b]133;D", "\x1b]633;D")
 		waitErr = err
-		parsed = termctl.ParseOSC133(data, command)
+		parsed = termctl.ParseOSC(data, command)
 		res.Stdout = parsed.Output
 	} else {
 		data, _, _, err := st.tap.WaitForSequence(runCtx, st.position, marker, "\x07")

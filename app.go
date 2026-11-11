@@ -23,6 +23,7 @@ import (
 	"sshgo/internal/sshkey"
 	"sshgo/internal/sshx"
 	"sshgo/internal/store"
+	"sshgo/internal/termctl"
 	"sshgo/locales"
 )
 
@@ -602,14 +603,13 @@ func (a *App) beginConnect(h store.Host, auth connectAuth) {
 // emits, scanning only each new piece of output so it can wait for the
 // whole session without rescanning the scrollback.
 func (a *App) watchShellIntegration(hostID string, tap *sshx.Tap, ctx context.Context) {
-	const marker = "\x1b]133;A"
 	var from int64
 	pending := ""
 	for {
 		data, _, end, err := tap.WaitForData(ctx, from)
 		if len(data) > 0 {
 			text := pending + string(data)
-			if strings.Contains(text, marker) {
+			if termctl.ContainsShellIntegrationMark(text) {
 				a.update(func() {
 					if rt := a.runtimes[hostID]; rt != nil && rt.tap == tap {
 						rt.integration = true
@@ -617,8 +617,8 @@ func (a *App) watchShellIntegration(hostID string, tap *sshx.Tap, ctx context.Co
 				})
 				return
 			}
-			if len(text) >= len(marker) {
-				pending = text[len(text)-(len(marker)-1):]
+			if len(text) >= termctl.ShellIntegrationCarry {
+				pending = text[len(text)-termctl.ShellIntegrationCarry:]
 			} else {
 				pending = text
 			}

@@ -198,3 +198,21 @@ func TestTapWaitForData(t *testing.T) {
 		t.Fatalf("second = %q, %v", second, err)
 	}
 }
+
+func TestTapWaitFor633OSC(t *testing.T) {
+	reader, writer := net.Pipe()
+	defer writer.Close()
+	tap := NewTap(reader, 128)
+	defer tap.Close()
+	go io.Copy(io.Discard, tap)
+	go writer.Write([]byte("\x1b]633;D;0\x07"))
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	data, _, _, err := tap.WaitForOSC(ctx, 0, "\x1b]633;D")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(data); got != "\x1b]633;D;0\x07" {
+		t.Fatalf("data = %q", got)
+	}
+}

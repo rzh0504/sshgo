@@ -189,13 +189,18 @@ func (t *Tap) WaitForData(ctx context.Context, from int64) ([]byte, bool, int64,
 	}
 }
 
-// WaitForOSC waits for an OSC sequence that starts with prefix through its
-// BEL or ST terminator.
-func (t *Tap) WaitForOSC(ctx context.Context, from int64, prefix string) ([]byte, bool, int64, error) {
-	if prefix == "" {
+// WaitForOSC waits for one of the OSC sequences that start with prefixes
+// through its BEL or ST terminator.
+func (t *Tap) WaitForOSC(ctx context.Context, from int64, prefixes ...string) ([]byte, bool, int64, error) {
+	matches := make([][]byte, 0, len(prefixes))
+	for _, prefix := range prefixes {
+		if prefix != "" {
+			matches = append(matches, []byte(prefix))
+		}
+	}
+	if len(matches) == 0 {
 		return nil, false, 0, errors.New("sshx: empty OSC prefix")
 	}
-	needle := []byte(prefix)
 	for {
 		t.mu.Lock()
 		start := max(from, t.base)
@@ -204,8 +209,16 @@ func (t *Tap) WaitForOSC(ctx context.Context, from int64, prefix string) ([]byte
 		if off > len(t.buf) {
 			off = len(t.buf)
 		}
-		if i := bytes.Index(t.buf[off:], needle); i >= 0 {
-			at := off + i + len(needle)
+		at := -1
+		for _, needle := range matches {
+			if i := bytes.Index(t.buf[off:], needle); i >= 0 {
+				candidate := off + i + len(needle)
+				if at < 0 || candidate < at {
+					at = candidate
+				}
+			}
+		}
+		if at >= 0 {
 			for j := at; j < len(t.buf); j++ {
 				through := 0
 				switch {
