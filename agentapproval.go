@@ -5,18 +5,42 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"sshgo/internal/agent"
 	"sshgo/internal/store"
 	"sshgo/locales"
 )
 
-// approvalMode is the Agent's current approval mode, with the safe default
-// for a state that has not chosen one yet.
-func (a *App) approvalMode() string {
-	switch a.state.AgentApprovalMode {
-	case store.ApprovalAuto, store.ApprovalBypass:
-		return a.state.AgentApprovalMode
+func validApprovalMode(mode string) bool {
+	switch mode {
+	case store.ApprovalAsk, store.ApprovalAuto, store.ApprovalBypass:
+		return true
+	}
+	return false
+}
+
+func normalizeApprovalMode(mode string) string {
+	if validApprovalMode(mode) {
+		return mode
 	}
 	return store.ApprovalAsk
+}
+
+// approvalMode is the current conversation's approval mode.
+func (a *App) approvalMode() string {
+	if validApprovalMode(a.agent.approvalMode) {
+		return a.agent.approvalMode
+	}
+	return normalizeApprovalMode(a.state.AgentApprovalMode)
+}
+
+// syncAgentApproval loads a conversation's approval mode; an old
+// conversation without one starts from the default for new conversations.
+func (a *App) syncAgentApproval(chat *agent.Chat) {
+	mode := normalizeApprovalMode(a.state.AgentApprovalMode)
+	if chat != nil && validApprovalMode(chat.ApprovalMode) {
+		mode = chat.ApprovalMode
+	}
+	a.agent.approvalMode = mode
 }
 
 func approvalName(mode string) string {
@@ -67,16 +91,19 @@ func approvalColor(pal *palette, mode string) ui.Color {
 }
 
 func (a *App) setAgentApproval(mode string) {
-	switch mode {
-	case store.ApprovalAsk, store.ApprovalAuto, store.ApprovalBypass:
-	default:
+	if !validApprovalMode(mode) || a.agent.busy {
 		return
 	}
-	if a.state.AgentApprovalMode == mode {
-		return
+	a.agent.mu.Lock()
+	chat := a.agent.chatLocked(a.agent.current)
+	if chat != nil {
+		chat.ApprovalMode = mode
 	}
-	a.state.AgentApprovalMode = mode
-	a.saveState()
+	a.agent.mu.Unlock()
+	a.agent.approvalMode = mode
+	if chat != nil {
+		a.saveAgentChat(chat.ID)
+	}
 	a.repaint()
 }
 

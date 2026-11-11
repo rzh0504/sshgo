@@ -400,7 +400,7 @@ func TestChatStoreRoundTrip(t *testing.T) {
 	}
 	chat := &agent.Chat{
 		ID: "c1", Title: "check disk", HostID: "h1", ProviderID: "p1", Model: "gpt-4o", Reasoning: "high",
-		CreatedAt: 100, UpdatedAt: 200,
+		ApprovalMode: "bypass", CreatedAt: 100, UpdatedAt: 200,
 		Messages: []*agent.Message{
 			{ID: "m1", Role: "user", Content: "check disk", CreatedAt: 100, Attachments: []agent.Attachment{
 				{Name: "boot.log", Size: 4, Content: "oops"},
@@ -435,6 +435,7 @@ func TestChatStoreRoundTrip(t *testing.T) {
 	}
 	if got.ID != "c1" || got.Title != "check disk" || got.HostID != "h1" ||
 		got.ProviderID != "p1" || got.Model != "gpt-4o" || got.Reasoning != "high" ||
+		got.ApprovalMode != "bypass" ||
 		len(got.Messages) != 2 || len(got.Messages[0].Attachments) != 1 ||
 		got.Messages[0].Attachments[0].Content != "oops" {
 		t.Fatalf("chat = %+v", got)

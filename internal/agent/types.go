@@ -22,15 +22,17 @@ const (
 
 // Chat is one conversation, as the app keeps it.
 type Chat struct {
-	ID         string     `json:"id"`
-	Title      string     `json:"title"`
-	HostID     string     `json:"hostId,omitempty"`
-	ProviderID string     `json:"providerId,omitempty"`
-	Model      string     `json:"model,omitempty"`
-	Reasoning  string     `json:"reasoning,omitempty"`
-	CreatedAt  int64      `json:"createdAt"`
-	UpdatedAt  int64      `json:"updatedAt"`
-	Messages   []*Message `json:"messages"`
+	ID         string `json:"id"`
+	Title      string `json:"title"`
+	HostID     string `json:"hostId,omitempty"`
+	ProviderID string `json:"providerId,omitempty"`
+	Model      string `json:"model,omitempty"`
+	Reasoning  string `json:"reasoning,omitempty"`
+	// ApprovalMode is how this conversation approves tool calls.
+	ApprovalMode string     `json:"approvalMode,omitempty"`
+	CreatedAt    int64      `json:"createdAt"`
+	UpdatedAt    int64      `json:"updatedAt"`
+	Messages     []*Message `json:"messages"`
 	// TitleDone tells that a model named the conversation, or that it
 	// came with its title, so it is not named again.
 	TitleDone bool `json:"-"`

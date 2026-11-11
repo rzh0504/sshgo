@@ -139,8 +139,8 @@ type State struct {
 	// AgentInteractive types the Agent's shell commands into the visible
 	// terminal, instead of an isolated session.
 	AgentInteractive bool `json:"agentInteractive,omitempty"`
-	// AgentApprovalMode is how tool calls are approved: ApprovalAsk,
-	// ApprovalAuto or ApprovalBypass.
+	// AgentApprovalMode is the default approval mode for new
+	// conversations; each conversation keeps its own.
 	AgentApprovalMode string `json:"agentApprovalMode,omitempty"`
 	// AgentAutoRunSafe and AgentAutoRunReadTools are the first approval
 	// settings, read once into AgentApprovalMode.

@@ -53,6 +53,7 @@ func (a *App) loadAgentProviders() {
 	chat := a.currentAgentChat()
 	a.syncAgentModel(chat)
 	a.syncAgentReasoning(chat)
+	a.syncAgentApproval(chat)
 }
 
 func providerName(base string) string {

@@ -51,6 +51,7 @@ type agentState struct {
 	provider          string // the provider this conversation uses
 	model             string // the model this conversation uses
 	reasoning         string // how hard the model should think
+	approvalMode      string // how this conversation approves tools
 	modelMenuOpen     bool
 	hostMenuOpen      bool
 	reasoningMenuOpen bool
@@ -107,6 +108,7 @@ func (a *App) loadAgent() {
 	a.agent.mu.Unlock()
 	a.agent.target = ""
 	if current == "" {
+		a.syncAgentApproval(nil)
 		return
 	}
 	if err := a.loadAgentChat(current); err != nil {
@@ -114,14 +116,17 @@ func (a *App) loadAgent() {
 		a.agent.mu.Lock()
 		a.agent.current = ""
 		a.agent.mu.Unlock()
+		a.syncAgentApproval(nil)
 		a.saveAgentIndex()
 		return
 	}
 	a.agent.mu.Lock()
-	if chat := a.agent.chatLocked(current); chat != nil && chat.HostID != "" {
+	chat := a.agent.chatLocked(current)
+	if chat != nil && chat.HostID != "" {
 		a.agent.target = chat.HostID
 	}
 	a.agent.mu.Unlock()
+	a.syncAgentApproval(chat)
 }
 
 // loadAgentChat reads one conversation's messages.
@@ -142,6 +147,8 @@ func (a *App) loadAgentChat(id string) error {
 		chat.HostID = loaded.HostID
 		chat.ProviderID = loaded.ProviderID
 		chat.Model = loaded.Model
+		chat.Reasoning = loaded.Reasoning
+		chat.ApprovalMode = loaded.ApprovalMode
 		chat.CreatedAt = loaded.CreatedAt
 		chat.UpdatedAt = loaded.UpdatedAt
 	}
@@ -271,6 +278,7 @@ func (a *App) newAgentChat() {
 	a.agent.target = ""
 	a.syncAgentModel(nil)
 	a.syncAgentReasoning(nil)
+	a.syncAgentApproval(nil)
 	a.revealAgent()
 	a.agent.focusComposer = true
 	a.saveAgentIndex()
@@ -321,6 +329,7 @@ func (a *App) selectAgentChat(id string) {
 	a.agent.mu.Unlock()
 	a.syncAgentModel(chat)
 	a.syncAgentReasoning(chat)
+	a.syncAgentApproval(chat)
 	a.revealAgent()
 	a.agent.focusComposer = true
 	a.saveAgentIndex()
@@ -371,6 +380,7 @@ func (a *App) deleteAgentChat(id string) {
 		a.closeAgentMenus()
 		a.syncAgentModel(nil)
 		a.syncAgentReasoning(nil)
+		a.syncAgentApproval(nil)
 	}
 	if err := store.DeleteChat(id); err != nil {
 		a.agentSaveFailed(err)
@@ -515,6 +525,8 @@ func (a *App) startAgentTurn(text string, attachments []agent.Attachment) bool {
 	chat.Model = model
 	reasoning := normalizeReasoning(a.agent.reasoning)
 	chat.Reasoning = reasoning
+	approval := a.approvalMode()
+	chat.ApprovalMode = approval
 	a.agent.provider, a.agent.model = provider.ID, model
 	a.agent.reasoning = reasoning
 	now := time.Now().UnixMilli()
@@ -554,7 +566,7 @@ func (a *App) startAgentTurn(text string, attachments []agent.Attachment) bool {
 		},
 		Host:             host,
 		Tools:            a.agentTools(interactive),
-		Policy:           a.agentPolicy(),
+		Policy:           a.agentPolicy(approval),
 		InteractiveShell: interactive,
 		Hooks: agent.Hooks{
 			Messages: func(messages []*agent.Message) {
@@ -1263,11 +1275,11 @@ func (a *App) agentTools(interactive bool) []agent.Tool {
 }
 
 // agentPolicy is the approval mode the conversation runs with.
-func (a *App) agentPolicy() agent.Policy {
+func (a *App) agentPolicy(mode string) agent.Policy {
 	if a.state.AgentNoTools {
 		return agent.Policy{}
 	}
-	switch a.approvalMode() {
+	switch normalizeApprovalMode(mode) {
 	case store.ApprovalBypass:
 		return agent.Policy{Bypass: true}
 	case store.ApprovalAuto:
