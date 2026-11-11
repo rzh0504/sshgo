@@ -1065,11 +1065,12 @@ func (a *App) runAgentTerminal(ctx context.Context, hostID, command string) (age
 	marker := termctl.Marker(nonce)
 
 	type started struct {
-		tap      *sshx.Tap
-		position int64
-		before   string
-		stop     chan struct{}
-		err      string
+		tap         *sshx.Tap
+		position    int64
+		before      string
+		stop        chan struct{}
+		integration bool
+		err         string
 	}
 	ch := make(chan started, 1)
 	a.update(func() {
@@ -1101,9 +1102,12 @@ func (a *App) runAgentTerminal(ctx context.Context, hostID, command string) (age
 		rt.agentStop = stop
 		position := rt.tap.Position()
 		before := rt.term.Text()
+		integration := rt.integration
 		rt.term.Send([]byte(command + "\r"))
-		rt.term.Send([]byte(completion + "\r"))
-		ch <- started{tap: rt.tap, position: position, before: before, stop: stop}
+		if !integration {
+			rt.term.Send([]byte(completion + "\r"))
+		}
+		ch <- started{tap: rt.tap, position: position, before: before, stop: stop, integration: integration}
 	})
 	var st started
 	select {
@@ -1145,13 +1149,23 @@ func (a *App) runAgentTerminal(ctx context.Context, hostID, command string) (age
 		case <-runCtx.Done():
 		}
 	}()
-	data, _, _, waitErr := st.tap.WaitForSequence(runCtx, st.position, marker, "\x07")
 	res := agent.ToolResult{DurationMS: time.Since(start).Milliseconds()}
-	after, prompt := a.terminalText(ctx, hostID, completion)
-	parsed := termctl.Parse(data, command, completion, nonce, prompt)
-	res.Stdout = parsed.Output
-	if added := termctl.Added(st.before, after); strings.Contains(added, completion) {
-		res.Stdout = termctl.Output(added, command, completion, prompt)
+	var waitErr error
+	var parsed termctl.Result
+	if st.integration {
+		data, _, _, err := st.tap.WaitForOSC(runCtx, st.position, "\x1b]133;D")
+		waitErr = err
+		parsed = termctl.ParseOSC133(data, command)
+		res.Stdout = parsed.Output
+	} else {
+		data, _, _, err := st.tap.WaitForSequence(runCtx, st.position, marker, "\x07")
+		waitErr = err
+		after, prompt := a.terminalText(ctx, hostID, completion)
+		parsed = termctl.Parse(data, command, completion, nonce, prompt)
+		res.Stdout = parsed.Output
+		if added := termctl.Added(st.before, after); strings.Contains(added, completion) {
+			res.Stdout = termctl.Output(added, command, completion, prompt)
+		}
 	}
 	switch {
 	case parsed.Found && parsed.ExitCode >= 0:
@@ -1164,6 +1178,9 @@ func (a *App) runAgentTerminal(ctx context.Context, hostID, command string) (age
 		a.update(func() {
 			if rt := a.runtimes[hostID]; rt != nil {
 				rt.agentUnknown = true
+				if st.integration {
+					rt.integration = false
+				}
 			}
 		})
 		res.ExitCode = -1
@@ -1183,6 +1200,8 @@ func (a *App) runAgentTerminal(ctx context.Context, hostID, command string) (age
 		res.ExitCode = -1
 		if waitErr != nil && waitErr != io.EOF {
 			res.Error = "The terminal ended before the command finished."
+		} else if st.integration {
+			res.Error = "The shell integration did not report the command's end."
 		} else {
 			res.Error = "The command did not print its completion line."
 		}

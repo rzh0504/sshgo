@@ -120,3 +120,56 @@ func TestTapEndOfInput(t *testing.T) {
 		t.Fatalf("data = %q", got)
 	}
 }
+
+func TestTapWaitForOSC(t *testing.T) {
+	reader, writer := net.Pipe()
+	defer writer.Close()
+	tap := NewTap(reader, 128)
+	defer tap.Close()
+	go io.Copy(io.Discard, tap)
+	go func() {
+		writer.Write([]byte("\x1b]133;D;"))
+		time.Sleep(10 * time.Millisecond)
+		writer.Write([]byte("0\x07rest"))
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	data, _, _, err := tap.WaitForOSC(ctx, 0, "\x1b]133;D")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(data); got != "\x1b]133;D;0\x07" {
+		t.Fatalf("data = %q", got)
+	}
+}
+
+func TestTapWakesEveryWaiter(t *testing.T) {
+	reader, writer := net.Pipe()
+	defer writer.Close()
+	tap := NewTap(reader, 128)
+	defer tap.Close()
+	go io.Copy(io.Discard, tap)
+	go writer.Write([]byte("one two"))
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	first := make(chan error, 1)
+	second := make(chan error, 1)
+	go func() {
+		_, _, _, err := tap.WaitFor(ctx, 0, "one")
+		first <- err
+	}()
+	go func() {
+		_, _, _, err := tap.WaitFor(ctx, 0, "two")
+		second <- err
+	}()
+	for i, ch := range []chan error{first, second} {
+		select {
+		case err := <-ch:
+			if err != nil {
+				t.Fatalf("waiter %d: %v", i, err)
+			}
+		case <-ctx.Done():
+			t.Fatalf("waiter %d did not wake", i)
+		}
+	}
+}

@@ -28,7 +28,7 @@ func NewTap(conn io.ReadWriteCloser, limit int) *Tap {
 	if limit <= 0 {
 		limit = 1 << 20
 	}
-	return &Tap{conn: conn, limit: limit, notify: make(chan struct{}, 1)}
+	return &Tap{conn: conn, limit: limit, notify: make(chan struct{})}
 }
 
 // Read reads from the connection and keeps a copy of what it read.
@@ -42,14 +42,14 @@ func (t *Tap) Read(p []byte) (int, error) {
 			t.base += int64(over)
 		}
 		t.total += int64(n)
+		t.signalLocked()
 		t.mu.Unlock()
-		t.wake()
 	}
 	if err != nil {
 		t.mu.Lock()
 		t.closed = true
+		t.signalLocked()
 		t.mu.Unlock()
-		t.wake()
 	}
 	return n, err
 }
@@ -59,8 +59,8 @@ func (t *Tap) Write(p []byte) (int, error) { return t.conn.Write(p) }
 func (t *Tap) Close() error {
 	t.mu.Lock()
 	t.closed = true
+	t.signalLocked()
 	t.mu.Unlock()
-	t.wake()
 	return t.conn.Close()
 }
 
@@ -122,13 +122,14 @@ func (t *Tap) WaitForSequence(ctx context.Context, from int64, marker, end strin
 		}
 		if t.closed {
 			data := append([]byte(nil), t.buf[off:]...)
-			end := t.total
+			total := t.total
 			t.mu.Unlock()
-			return data, lost, end, io.EOF
+			return data, lost, total, io.EOF
 		}
+		notify := t.notify
 		t.mu.Unlock()
 		select {
-		case <-t.notify:
+		case <-notify:
 		case <-ctx.Done():
 			t.mu.Lock()
 			start := max(from, t.base)
@@ -138,16 +139,73 @@ func (t *Tap) WaitForSequence(ctx context.Context, from int64, marker, end strin
 				off = len(t.buf)
 			}
 			data := append([]byte(nil), t.buf[off:]...)
-			end := t.total
+			total := t.total
 			t.mu.Unlock()
-			return data, lost, end, ctx.Err()
+			return data, lost, total, ctx.Err()
 		}
 	}
 }
 
-func (t *Tap) wake() {
-	select {
-	case t.notify <- struct{}{}:
-	default:
+// WaitForOSC waits for an OSC sequence that starts with prefix through its
+// BEL or ST terminator.
+func (t *Tap) WaitForOSC(ctx context.Context, from int64, prefix string) ([]byte, bool, int64, error) {
+	if prefix == "" {
+		return nil, false, 0, errors.New("sshx: empty OSC prefix")
 	}
+	needle := []byte(prefix)
+	for {
+		t.mu.Lock()
+		start := max(from, t.base)
+		lost := from < t.base
+		off := int(start - t.base)
+		if off > len(t.buf) {
+			off = len(t.buf)
+		}
+		if i := bytes.Index(t.buf[off:], needle); i >= 0 {
+			at := off + i + len(needle)
+			for j := at; j < len(t.buf); j++ {
+				through := 0
+				switch {
+				case t.buf[j] == 0x07:
+					through = j + 1
+				case t.buf[j] == 0x1b && j+1 < len(t.buf) && t.buf[j+1] == '\\':
+					through = j + 2
+				}
+				if through > 0 {
+					data := append([]byte(nil), t.buf[off:through]...)
+					t.mu.Unlock()
+					return data, lost, t.base + int64(through), nil
+				}
+			}
+		}
+		if t.closed {
+			data := append([]byte(nil), t.buf[off:]...)
+			total := t.total
+			t.mu.Unlock()
+			return data, lost, total, io.EOF
+		}
+		notify := t.notify
+		t.mu.Unlock()
+		select {
+		case <-notify:
+		case <-ctx.Done():
+			t.mu.Lock()
+			start := max(from, t.base)
+			lost := from < t.base
+			off := int(start - t.base)
+			if off > len(t.buf) {
+				off = len(t.buf)
+			}
+			data := append([]byte(nil), t.buf[off:]...)
+			total := t.total
+			t.mu.Unlock()
+			return data, lost, total, ctx.Err()
+		}
+	}
+}
+
+// signalLocked wakes every waiter, then arms a channel for the next change.
+func (t *Tap) signalLocked() {
+	close(t.notify)
+	t.notify = make(chan struct{})
 }

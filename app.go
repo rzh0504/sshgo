@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/terminal"
@@ -73,6 +74,9 @@ type hostRuntime struct {
 	agentUnknown bool
 	// agentStop ends the wait for a command the user interrupts.
 	agentStop chan struct{}
+	// integration is set when the shell emits OSC 133 prompt marks.
+	integration       bool
+	integrationCancel context.CancelFunc
 }
 
 // connectAuth is how a connection signs in: with a password, a private
@@ -530,6 +534,11 @@ func (a *App) beginConnect(h store.Host, auth connectAuth) {
 					rt.agentRunning = false
 					rt.agentUnknown = false
 					rt.agentStop = nil
+					if rt.integrationCancel != nil {
+						rt.integrationCancel()
+						rt.integrationCancel = nil
+					}
+					rt.integration = false
 				})
 			},
 		})
@@ -567,6 +576,15 @@ func (a *App) beginConnect(h store.Host, auth connectAuth) {
 			if rt.state == connConnected && a.agent.target == "" {
 				a.agent.target = h.ID
 			}
+			if rt.state == connConnected {
+				if rt.integrationCancel != nil {
+					rt.integrationCancel()
+				}
+				watchCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+				rt.integrationCancel = cancel
+				rt.integration = false
+				go a.watchShellIntegration(h.ID, tap, watchCtx)
+			}
 			a.recordRecent(h.ID)
 			a.updateTitle()
 			if !a.agentOpen() {
@@ -579,6 +597,19 @@ func (a *App) beginConnect(h store.Host, auth connectAuth) {
 			}
 		})
 	}()
+}
+
+// watchShellIntegration looks for the first OSC 133 prompt mark the shell
+// emits, so commands can use its command boundaries instead of markers.
+func (a *App) watchShellIntegration(hostID string, tap *sshx.Tap, ctx context.Context) {
+	if _, _, _, err := tap.WaitFor(ctx, 0, "\x1b]133;A"); err != nil {
+		return
+	}
+	a.update(func() {
+		if rt := a.runtimes[hostID]; rt != nil && rt.tap == tap {
+			rt.integration = true
+		}
+	})
 }
 
 // resetRuntime lets go of a host's terminal and session, if it has them,
@@ -598,6 +629,11 @@ func (a *App) resetRuntime(id string) {
 	rt.agentRunning = false
 	rt.agentUnknown = false
 	rt.agentStop = nil
+	if rt.integrationCancel != nil {
+		rt.integrationCancel()
+		rt.integrationCancel = nil
+	}
+	rt.integration = false
 	rt.state = connIdle
 	rt.err = ""
 	rt.title = ""
