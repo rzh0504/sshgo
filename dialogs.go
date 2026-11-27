@@ -186,10 +186,37 @@ func (a *App) hostMenu(m *ui.Menu, h store.Host) {
 			a.toast = locales.ToastAddressCopied()
 		}
 	}
+	if m.Item(locales.ActionDuplicateHost()).Chosen() {
+		a.duplicateHost(h)
+	}
 	m.Separator()
 	if m.Item(locales.MenuDeleteHost()).Chosen() {
 		a.openDelete(h)
 	}
+}
+
+func (a *App) duplicateHost(h store.Host) {
+	idx := a.state.Index(h.ID)
+	id, err := store.NewID()
+	if err != nil {
+		a.toast = err.Error()
+		return
+	}
+	h.ID = id
+	h.Name += locales.HostCopySuffix()
+	// Credentials are keyed by host ID and must be entered deliberately for
+	// the copy.
+	h.SavePassword = false
+	h.SavePassphrase = false
+	if idx < 0 || idx >= len(a.state.Hosts) {
+		a.state.Hosts = append(a.state.Hosts, h)
+	} else {
+		a.state.Hosts = append(a.state.Hosts, store.Host{})
+		copy(a.state.Hosts[idx+2:], a.state.Hosts[idx+1:])
+		a.state.Hosts[idx+1] = h
+	}
+	a.selected = h.ID
+	a.saveState()
 }
 
 func (a *App) dialogs(c *ui.Context, pal *palette) {

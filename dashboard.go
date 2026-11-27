@@ -27,15 +27,34 @@ type hostSection struct {
 // dashboardSections are the hosts as the dashboard lists them: by group
 // once there are groups, the ones in no group first.
 func (a *App) dashboardSections() []hostSection {
+	return a.dashboardSectionsWithout(nil)
+}
+
+func (a *App) dashboardSectionsWithout(exclude map[string]bool) []hostSection {
 	if len(a.state.Groups) == 0 {
-		return []hostSection{{hosts: a.state.Hosts}}
+		return []hostSection{{hosts: a.dashboardHosts(a.state.Hosts, exclude)}}
 	}
 	var out []hostSection
-	if ungrouped := a.hostsIn(""); len(ungrouped) > 0 {
+	if ungrouped := a.dashboardHosts(a.hostsIn(""), exclude); len(ungrouped) > 0 {
 		out = append(out, hostSection{name: locales.GroupUngrouped(), hosts: ungrouped})
 	}
 	for _, g := range a.state.Groups {
-		out = append(out, hostSection{id: g.ID, name: g.Name, hosts: a.hostsIn(g.ID)})
+		if hosts := a.dashboardHosts(a.hostsIn(g.ID), exclude); len(hosts) > 0 {
+			out = append(out, hostSection{id: g.ID, name: g.Name, hosts: hosts})
+		}
+	}
+	return out
+}
+
+func (a *App) dashboardHosts(hosts []store.Host, exclude map[string]bool) []store.Host {
+	if len(exclude) == 0 {
+		return hosts
+	}
+	var out []store.Host
+	for _, h := range hosts {
+		if !exclude[h.ID] {
+			out = append(out, h)
+		}
 	}
 	return out
 }
@@ -52,7 +71,11 @@ func (a *App) dashboard(c *ui.Context, pal *palette) {
 			if recent := a.state.RecentHosts(); len(recent) > 0 {
 				a.dashboardRecent(c, pal, recent)
 			}
-			for _, s := range a.dashboardSections() {
+			exclude := map[string]bool{}
+			for _, h := range a.state.RecentHosts() {
+				exclude[h.ID] = true
+			}
+			for _, s := range a.dashboardSectionsWithout(exclude) {
 				a.dashboardSection(c, pal, s)
 			}
 		})
@@ -66,6 +89,11 @@ func (a *App) dashboardRecent(c *ui.Context, pal *palette, hosts []store.Host) {
 		ui.Row(c).Height(26).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, clockIcon).Size(13, 13).TextColor(pal.textMuted).Shrink(0)
 			ui.Text(c, locales.DashboardRecent()).FontSize(12.5).FontWeight(600).TextColor(pal.textMuted)
+			ui.Spacer(c)
+			if button(c, "clear-recent", locales.ActionClearRecent(), "", false, pal) {
+				a.state.Recent = nil
+				a.saveState()
+			}
 		})
 		ui.Row(c).Wrap().Gap(10).Children(func() {
 			for _, h := range hosts {

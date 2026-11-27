@@ -144,6 +144,76 @@ func (msgs Messages) ActionCopyAddress() string {
 	return Catalog.Format(msgs.locale, "actionCopyAddress", nil)
 }
 
+// ActionDuplicateHost says "Duplicate Host"
+// in the language the app shows.
+func ActionDuplicateHost() string { return In(i18n.Locale()).ActionDuplicateHost() }
+
+// ActionDuplicateHost says "Duplicate Host"
+// in the language of msgs.
+func (msgs Messages) ActionDuplicateHost() string {
+	return Catalog.Format(msgs.locale, "actionDuplicateHost", nil)
+}
+
+// ActionClearRecent says "Clear Recent"
+// in the language the app shows.
+func ActionClearRecent() string { return In(i18n.Locale()).ActionClearRecent() }
+
+// ActionClearRecent says "Clear Recent"
+// in the language of msgs.
+func (msgs Messages) ActionClearRecent() string {
+	return Catalog.Format(msgs.locale, "actionClearRecent", nil)
+}
+
+// HostCopySuffix says " (Copy)"
+// in the language the app shows.
+func HostCopySuffix() string { return In(i18n.Locale()).HostCopySuffix() }
+
+// HostCopySuffix says " (Copy)"
+// in the language of msgs.
+func (msgs Messages) HostCopySuffix() string {
+	return Catalog.Format(msgs.locale, "hostCopySuffix", nil)
+}
+
+// SearchHosts says "Search hosts"
+// in the language the app shows.
+func SearchHosts() string { return In(i18n.Locale()).SearchHosts() }
+
+// SearchHosts says "Search hosts"
+// in the language of msgs.
+func (msgs Messages) SearchHosts() string {
+	return Catalog.Format(msgs.locale, "searchHosts", nil)
+}
+
+// SearchChats says "Search chats"
+// in the language the app shows.
+func SearchChats() string { return In(i18n.Locale()).SearchChats() }
+
+// SearchChats says "Search chats"
+// in the language of msgs.
+func (msgs Messages) SearchChats() string {
+	return Catalog.Format(msgs.locale, "searchChats", nil)
+}
+
+// PlaceholderSearchHosts says "Search hosts…"
+// in the language the app shows.
+func PlaceholderSearchHosts() string { return In(i18n.Locale()).PlaceholderSearchHosts() }
+
+// PlaceholderSearchHosts says "Search hosts…"
+// in the language of msgs.
+func (msgs Messages) PlaceholderSearchHosts() string {
+	return Catalog.Format(msgs.locale, "placeholderSearchHosts", nil)
+}
+
+// PlaceholderSearchChats says "Search chats…"
+// in the language the app shows.
+func PlaceholderSearchChats() string { return In(i18n.Locale()).PlaceholderSearchChats() }
+
+// PlaceholderSearchChats says "Search chats…"
+// in the language of msgs.
+func (msgs Messages) PlaceholderSearchChats() string {
+	return Catalog.Format(msgs.locale, "placeholderSearchChats", nil)
+}
+
 // ActionAddHost says "Add Host"
 // in the language the app shows.
 func ActionAddHost() string { return In(i18n.Locale()).ActionAddHost() }

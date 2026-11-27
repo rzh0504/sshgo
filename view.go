@@ -3,6 +3,7 @@ package main
 import (
 	"math"
 	"regexp"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -244,6 +245,15 @@ func (a *App) hostSidebar(c *ui.Context, pal *palette) {
 		ui.Spacer(c)
 		addButton(c, "sidebar-new-group", locales.ActionNewGroup(), pal, func() { a.openGroupEditor("") })
 	})
+	ui.Row(c).Height(30).Shrink(0).Padding(0, 10).Children(func() {
+		in := ui.TextInputBase(c.Key("host-search"), &a.hostSearch).Grow(1).Height(28).Padding(0, 9).
+			Radius(7).FontSize(12.5).TextColor(pal.text).Placeholder(locales.PlaceholderSearchHosts()).Label(locales.SearchHosts())
+		fieldFace(in, pal)
+		if a.searchFocus {
+			in.Focus()
+			a.searchFocus = false
+		}
+	})
 	ui.Scroll(c.Key("hosts")).Grow(1).Padding(0, 10, 16, 10).DragWindow().Children(func() {
 		if len(a.state.Hosts) == 0 && len(a.state.Groups) == 0 {
 			ui.Column(c).Padding(8, 10).Children(func() {
@@ -253,17 +263,36 @@ func (a *App) hostSidebar(c *ui.Context, pal *palette) {
 		}
 		if len(a.state.Groups) == 0 {
 			for _, h := range a.state.Hosts {
-				a.hostRow(c, pal, h, 0)
+				if a.hostMatches(h, a.hostSearch) {
+					a.hostRow(c, pal, h, 0)
+				}
 			}
 			return
 		}
-		if ungrouped := a.hostsIn(""); len(ungrouped) > 0 {
+		if ungrouped := a.filteredHostsIn("", a.hostSearch); len(ungrouped) > 0 {
 			a.sidebarGroup(c, pal, store.Group{}, locales.GroupUngrouped(), ungrouped)
 		}
 		for _, g := range a.state.Groups {
-			a.sidebarGroup(c, pal, g, g.Name, a.hostsIn(g.ID))
+			if hosts := a.filteredHostsIn(g.ID, a.hostSearch); len(hosts) > 0 {
+				a.sidebarGroup(c, pal, g, g.Name, hosts)
+			}
 		}
 	})
+}
+
+func (a *App) hostMatches(h store.Host, query string) bool {
+	query = strings.ToLower(strings.TrimSpace(query))
+	return query == "" || strings.Contains(strings.ToLower(h.Name), query) || strings.Contains(strings.ToLower(h.Address()), query)
+}
+
+func (a *App) filteredHostsIn(group, query string) []store.Host {
+	var out []store.Host
+	for _, h := range a.hostsIn(group) {
+		if a.hostMatches(h, query) {
+			out = append(out, h)
+		}
+	}
+	return out
 }
 
 func (a *App) agentSidebar(c *ui.Context, pal *palette) {
@@ -273,6 +302,15 @@ func (a *App) agentSidebar(c *ui.Context, pal *palette) {
 		ui.Spacer(c)
 		addButton(c, "sidebar-agent-new", locales.AgentNewChat(), pal, a.newAgentChat)
 	})
+	ui.Row(c).Height(30).Shrink(0).Padding(0, 10).Children(func() {
+		in := ui.TextInputBase(c.Key("agent-search"), &a.agentSearch).Grow(1).Height(28).Padding(0, 9).
+			Radius(7).FontSize(12.5).TextColor(pal.text).Placeholder(locales.PlaceholderSearchChats()).Label(locales.SearchChats())
+		fieldFace(in, pal)
+		if a.searchFocus {
+			in.Focus()
+			a.searchFocus = false
+		}
+	})
 	ui.Scroll(c.Key("agent-chats")).Grow(1).Padding(0, 10, 16, 10).DragWindow().Children(func() {
 		if len(snap.folders) == 0 {
 			ui.Column(c).Padding(8, 10).Children(func() {
@@ -281,7 +319,17 @@ func (a *App) agentSidebar(c *ui.Context, pal *palette) {
 			return
 		}
 		for _, f := range snap.folders {
-			a.agentHostFolder(c, pal, f, snap)
+			filtered := f
+			filtered.chats = nil
+			for _, chat := range f.chats {
+				title := strings.ToLower(chat.Title)
+				if a.agentSearch == "" || strings.Contains(title, strings.ToLower(a.agentSearch)) || strings.Contains(strings.ToLower(f.name), strings.ToLower(a.agentSearch)) {
+					filtered.chats = append(filtered.chats, chat)
+				}
+			}
+			if len(filtered.chats) > 0 {
+				a.agentHostFolder(c, pal, filtered, snap)
+			}
 		}
 	})
 }
@@ -378,7 +426,7 @@ func (a *App) hostRow(c *ui.Context, pal *palette, h store.Host, indent float32)
 		bg = pal.rowHover
 	}
 	row.Background(row.AnimateColor("bg", bg, ui.Animation{Duration: 110 * time.Millisecond}))
-	if (row.Pressed() || row.Clicked()) && !selected {
+	if row.Clicked() && !selected {
 		a.selectHost(h.ID)
 	}
 	if row.DoubleClicked() {
@@ -649,5 +697,22 @@ func (a *App) shortcuts(c *ui.Context) {
 	}
 	if a.state.AgentEnabled && c.Shortcut(ui.Cmd|ui.Shift, ui.KeyA) {
 		a.toggleAgent()
+	}
+	if c.Shortcut(ui.Cmd, ui.KeyK) {
+		if a.state.SidebarHidden {
+			a.toggleSidebar()
+		}
+		a.searchFocus = true
+	}
+	if c.Shortcut(ui.Cmd|ui.Shift, ui.KeyD) {
+		if h, ok := a.selectedHost(); ok {
+			a.disconnect(h.ID)
+		}
+	}
+	for i, key := range []ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9} {
+		if c.Shortcut(ui.Cmd, key) && i < len(a.state.Hosts) {
+			a.selectHost(a.state.Hosts[i].ID)
+			return
+		}
 	}
 }

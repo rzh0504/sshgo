@@ -90,12 +90,15 @@ type connectAuth struct {
 // App is the app's state. It lives on the main thread; goroutines change
 // it through update.
 type App struct {
-	win      *mygo.Window
-	state    store.State
-	keys     kh.Store
-	runtimes map[string]*hostRuntime
-	handles  map[string]*ui.Handle
-	selected string
+	win         *mygo.Window
+	state       store.State
+	keys        kh.Store
+	runtimes    map[string]*hostRuntime
+	handles     map[string]*ui.Handle
+	selected    string
+	hostSearch  string
+	agentSearch string
+	searchFocus bool
 
 	editor    *editorState
 	groupEdit *groupEditState
