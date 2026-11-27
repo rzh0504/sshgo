@@ -113,15 +113,18 @@ type State struct {
 	// AgentPanelWidth is the width of the Agent's card beside the terminal.
 	AgentPanelWidth float32 `json:"agentPanelWidth,omitempty"`
 
-	Appearance string  `json:"appearance,omitempty"` // "system", "light" or "dark"
-	Theme      string  `json:"theme,omitempty"`      // one theme for both appearances
-	FontFamily string  `json:"fontFamily,omitempty"` // "" is the system's monospaced font
-	FontSize   float64 `json:"fontSize,omitempty"`
-	Cursor     string  `json:"cursor,omitempty"` // "block", "bar" or "underline"
-	NoBlink    bool    `json:"noBlink,omitempty"`
-	Language   string  `json:"language,omitempty"`    // "system", "en" or "zh-Hans"
-	Privacy    bool    `json:"privacyMode,omitempty"` // mask IP addresses in host cards
-	NoVibrancy bool    `json:"noVibrancy,omitempty"`  // keep the window opaque
+	Appearance   string  `json:"appearance,omitempty"` // "system", "light" or "dark"
+	Theme        string  `json:"theme,omitempty"`      // one theme for both appearances
+	FontFamily   string  `json:"fontFamily,omitempty"` // "" is the system's monospaced font
+	FontSize     float64 `json:"fontSize,omitempty"`
+	Cursor       string  `json:"cursor,omitempty"` // "block", "bar" or "underline"
+	NoBlink      bool    `json:"noBlink,omitempty"`
+	LineHeight   float64 `json:"lineHeight,omitempty"`
+	Scrollback   int     `json:"scrollback,omitempty"`
+	CopyOnSelect bool    `json:"copyOnSelect,omitempty"`
+	Language     string  `json:"language,omitempty"`    // "system", "en" or "zh-Hans"
+	Privacy      bool    `json:"privacyMode,omitempty"` // mask IP addresses in host cards
+	NoVibrancy   bool    `json:"noVibrancy,omitempty"`  // keep the window opaque
 	// CloseBehavior is what the main window's close button does: "quit"
 	// ends sshgo, "tray" leaves it running in the notification area.
 	CloseBehavior string `json:"closeBehavior,omitempty"`
@@ -368,6 +371,12 @@ func (s *State) fillDefaults() {
 	s.LightTheme, s.DarkTheme = "", ""
 	if s.FontSize < 8 || s.FontSize > 36 {
 		s.FontSize = DefaultFontSize
+	}
+	if s.LineHeight < 1 || s.LineHeight > 2 {
+		s.LineHeight = 1
+	}
+	if s.Scrollback < 0 || s.Scrollback > 100<<20 {
+		s.Scrollback = 10 << 20
 	}
 	switch s.Cursor {
 	case "block", "bar", "underline":

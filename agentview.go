@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 
@@ -253,7 +255,7 @@ func (a *App) agentChatRow(c *ui.Context, pal *palette, chat *agent.Chat, snap a
 		bg = pal.rowHover
 	}
 	row.Background(row.AnimateColor("bg", bg, ui.Animation{Duration: 110 * time.Millisecond}))
-	if row.Clicked() && !sel && !snap.busy {
+	if row.Clicked() && !sel {
 		a.selectAgentChat(chat.ID)
 	}
 	row.ContextMenu(func(m *ui.Menu) {
@@ -339,19 +341,19 @@ func (a *App) agentCallCard(c *ui.Context, pal *palette, call *agent.ToolCall, s
 		switch call.Name {
 		case "run_shell_command":
 			if command != "" {
-				agentCodeBlock(c, pal, command, 12.5)
+				a.agentCodeBlock(c, pal, call.ID, command, 12.5)
 			}
 		case "read_file":
 			if path != "" {
-				agentCodeBlock(c, pal, path, 12.5)
+				a.agentCodeBlock(c, pal, call.ID, path, 12.5)
 			} else if command != "" {
-				agentCodeBlock(c, pal, command, 12.5)
+				a.agentCodeBlock(c, pal, call.ID, command, 12.5)
 			}
 		case "write_file":
 			if path != "" {
-				agentCodeBlock(c, pal, path, 12.5)
+				a.agentCodeBlock(c, pal, call.ID, path, 12.5)
 			} else if command != "" {
-				agentCodeBlock(c, pal, command, 12.5)
+				a.agentCodeBlock(c, pal, call.ID, command, 12.5)
 			}
 			if content != "" {
 				ui.Text(c, locales.AgentFileContent()).FontSize(11.5).TextColor(pal.textMuted)
@@ -359,13 +361,13 @@ func (a *App) agentCallCard(c *ui.Context, pal *palette, call *agent.ToolCall, s
 			}
 		case "list_dir":
 			if path != "" {
-				agentCodeBlock(c, pal, path, 12.5)
+				a.agentCodeBlock(c, pal, call.ID, path, 12.5)
 			} else if command != "" {
-				agentCodeBlock(c, pal, command, 12.5)
+				a.agentCodeBlock(c, pal, call.ID, command, 12.5)
 			}
 		case "memory":
 			if command != "" {
-				agentCodeBlock(c, pal, command, 12.5)
+				a.agentCodeBlock(c, pal, call.ID, command, 12.5)
 			}
 			if content != "" {
 				ui.Text(c, locales.AgentFileContent()).FontSize(11.5).TextColor(pal.textMuted)
@@ -373,7 +375,7 @@ func (a *App) agentCallCard(c *ui.Context, pal *palette, call *agent.ToolCall, s
 			}
 		case "web_fetch":
 			if command != "" {
-				agentCodeBlock(c, pal, command, 12.5)
+				a.agentCodeBlock(c, pal, call.ID, command, 12.5)
 			}
 			if content != "" {
 				ui.Text(c, locales.AgentWebHeaders()).FontSize(11.5).TextColor(pal.textMuted)
@@ -387,7 +389,7 @@ func (a *App) agentCallCard(c *ui.Context, pal *palette, call *agent.ToolCall, s
 			// The tool has no arguments; its result is the screen.
 		default:
 			if raw := strings.TrimSpace(call.Arguments); raw != "" {
-				agentCodeBlock(c, pal, raw, 12.5)
+				a.agentCodeBlock(c, pal, call.ID, raw, 12.5)
 			}
 		}
 		if description != "" && description != command && description != path {
@@ -449,12 +451,15 @@ func (a *App) agentCallResult(c *ui.Context, pal *palette, call *agent.ToolCall)
 }
 
 // agentCodeBlock is a fixed text the call is about: a command or a path.
-func agentCodeBlock(c *ui.Context, pal *palette, text string, size float32) {
+func (a *App) agentCodeBlock(c *ui.Context, pal *palette, key, text string, size float32) {
 	box := ui.Box(c).Padding(8, 10).Radius(7).Background(pal.control)
 	box.Border(1, pal.text.Alpha(0.08))
 	box.Children(func() {
-		ui.Text(c, text).Font("monospace").FontSize(size).TextColor(pal.text).
-			LineHeight(1.4).Selectable().Wrap()
+		ui.Row(c).Gap(8).AlignItems(ui.Start).Children(func() {
+			ui.Text(c, text).Font("monospace").FontSize(size).TextColor(pal.text).
+				LineHeight(1.4).Selectable().Wrap().Grow(1).MinWidth(0)
+			a.copyButton(c, pal, "agent-copy-code-"+key, text)
+		})
 	})
 }
 
@@ -470,8 +475,11 @@ func (a *App) agentTextBlock(c *ui.Context, pal *palette, key, text string, size
 	box := ui.Box(c).Padding(8, 10).Radius(7).Background(pal.control)
 	box.Border(1, pal.text.Alpha(0.08))
 	box.Children(func() {
-		ui.Text(c, shown).Font("monospace").FontSize(size).TextColor(pal.text).
-			LineHeight(1.4).Selectable().Wrap()
+		ui.Row(c).Gap(8).AlignItems(ui.Start).Children(func() {
+			ui.Text(c, shown).Font("monospace").FontSize(size).TextColor(pal.text).
+				LineHeight(1.4).Selectable().Wrap().Grow(1).MinWidth(0)
+			a.copyButton(c, pal, "agent-copy-"+key, text)
+		})
 	})
 	if !long {
 		return
@@ -490,6 +498,19 @@ func (a *App) agentTextBlock(c *ui.Context, pal *palette, key, text string, size
 			a.agent.expanded = map[string]bool{}
 		}
 		a.agent.expanded[key] = !expanded
+	}
+}
+
+func (a *App) copyButton(c *ui.Context, pal *palette, key, text string) {
+	b := ui.ButtonBase(c.Key(key)).Size(24, 24).Radius(6).Center().Label(locales.AgentCopy())
+	if b.Hovered() {
+		b.Background(pal.rowHover).TextColor(pal.text)
+	}
+	b.Children(func() { ui.Icon(c, copyIcon).Size(13, 13) })
+	if b.Clicked() {
+		if err := mygo.Clipboard.Write(transfer.TextData(text)); err == nil {
+			a.toast = locales.AgentCopied()
+		}
 	}
 }
 

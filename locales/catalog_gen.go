@@ -214,6 +214,26 @@ func (msgs Messages) PlaceholderSearchChats() string {
 	return Catalog.Format(msgs.locale, "placeholderSearchChats", nil)
 }
 
+// AgentCopy says "Copy"
+// in the language the app shows.
+func AgentCopy() string { return In(i18n.Locale()).AgentCopy() }
+
+// AgentCopy says "Copy"
+// in the language of msgs.
+func (msgs Messages) AgentCopy() string {
+	return Catalog.Format(msgs.locale, "agentCopy", nil)
+}
+
+// AgentCopied says "Copied"
+// in the language the app shows.
+func AgentCopied() string { return In(i18n.Locale()).AgentCopied() }
+
+// AgentCopied says "Copied"
+// in the language of msgs.
+func (msgs Messages) AgentCopied() string {
+	return Catalog.Format(msgs.locale, "agentCopied", nil)
+}
+
 // ActionAddHost says "Add Host"
 // in the language the app shows.
 func ActionAddHost() string { return In(i18n.Locale()).ActionAddHost() }
@@ -1852,6 +1872,56 @@ func SetFontSize() string { return In(i18n.Locale()).SetFontSize() }
 // in the language of msgs.
 func (msgs Messages) SetFontSize() string {
 	return Catalog.Format(msgs.locale, "setFontSize", nil)
+}
+
+// SetLineHeight says "Line height"
+// in the language the app shows.
+func SetLineHeight() string { return In(i18n.Locale()).SetLineHeight() }
+
+// SetLineHeight says "Line height"
+// in the language of msgs.
+func (msgs Messages) SetLineHeight() string {
+	return Catalog.Format(msgs.locale, "setLineHeight", nil)
+}
+
+// SetScrollback says "Scrollback"
+// in the language the app shows.
+func SetScrollback() string { return In(i18n.Locale()).SetScrollback() }
+
+// SetScrollback says "Scrollback"
+// in the language of msgs.
+func (msgs Messages) SetScrollback() string {
+	return Catalog.Format(msgs.locale, "setScrollback", nil)
+}
+
+// SetScrollbackDetail says "Maximum terminal history, in megabytes."
+// in the language the app shows.
+func SetScrollbackDetail() string { return In(i18n.Locale()).SetScrollbackDetail() }
+
+// SetScrollbackDetail says "Maximum terminal history, in megabytes."
+// in the language of msgs.
+func (msgs Messages) SetScrollbackDetail() string {
+	return Catalog.Format(msgs.locale, "setScrollbackDetail", nil)
+}
+
+// SetCopyOnSelect says "Copy on Select"
+// in the language the app shows.
+func SetCopyOnSelect() string { return In(i18n.Locale()).SetCopyOnSelect() }
+
+// SetCopyOnSelect says "Copy on Select"
+// in the language of msgs.
+func (msgs Messages) SetCopyOnSelect() string {
+	return Catalog.Format(msgs.locale, "setCopyOnSelect", nil)
+}
+
+// SetCopyOnSelectDetail says "Copy selected terminal text automatically."
+// in the language the app shows.
+func SetCopyOnSelectDetail() string { return In(i18n.Locale()).SetCopyOnSelectDetail() }
+
+// SetCopyOnSelectDetail says "Copy selected terminal text automatically."
+// in the language of msgs.
+func (msgs Messages) SetCopyOnSelectDetail() string {
+	return Catalog.Format(msgs.locale, "setCopyOnSelectDetail", nil)
 }
 
 // SetCursor says "Cursor"

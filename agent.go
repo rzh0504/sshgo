@@ -288,10 +288,6 @@ func (a *App) newAgentChat() {
 
 func (a *App) selectAgentChat(id string) {
 	a.agent.mu.Lock()
-	if a.agent.busy {
-		a.agent.mu.Unlock()
-		return
-	}
 	chat := a.agent.chatLocked(id)
 	if chat == nil {
 		a.agent.mu.Unlock()
@@ -309,10 +305,6 @@ func (a *App) selectAgentChat(id string) {
 		}
 	}
 	a.agent.mu.Lock()
-	if a.agent.busy {
-		a.agent.mu.Unlock()
-		return
-	}
 	chat = a.agent.chatLocked(id)
 	if chat == nil {
 		a.agent.mu.Unlock()

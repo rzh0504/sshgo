@@ -56,6 +56,9 @@ type settingsValues struct {
 	appearance, theme  string
 	fontFamily         string
 	fontSize           float64
+	lineHeight         float64
+	scrollback         int
+	copyOnSelect       bool
 	cursor             string
 	noBlink            bool
 	language           string
@@ -77,7 +80,8 @@ type settingsValues struct {
 func valuesOf(s store.State) settingsValues {
 	return settingsValues{
 		appearance: s.Appearance, theme: s.Theme, fontFamily: s.FontFamily,
-		fontSize: s.FontSize, cursor: s.Cursor, noBlink: s.NoBlink, language: s.Language,
+		fontSize: s.FontSize, lineHeight: s.LineHeight, scrollback: s.Scrollback,
+		copyOnSelect: s.CopyOnSelect, cursor: s.Cursor, noBlink: s.NoBlink, language: s.Language,
 		privacy: s.Privacy, noVibrancy: s.NoVibrancy, closeBehavior: s.CloseBehavior,
 		hideAtLogin: s.HideAtLogin, confirmQuit: s.ConfirmQuit, autoConnect: s.AutoConnect,
 		agentBaseURL: s.AgentBaseURL, agentModel: s.AgentModel,
@@ -531,6 +535,19 @@ func (a *App) terminalPage(c *ui.Context, pal *palette) {
 			ui.Text(c, strconv.Itoa(int(a.state.FontSize))).FontSize(13).FontFeatures("tnum").TextColor(pal.text)
 			ui.Stepper(c, &a.state.FontSize, 8, 36, 1).Label(locales.SetFontSize())
 		})
+		a.settingRow(c, pal, locales.SetLineHeight(), "", func() {
+			ui.Text(c, strconv.FormatFloat(a.state.LineHeight, '0', 2, 64)).FontSize(13).TextColor(pal.text)
+			ui.Stepper(c, &a.state.LineHeight, 1, 2, 0.05).Label(locales.SetLineHeight())
+		})
+		a.settingRow(c, pal, locales.SetScrollback(), locales.SetScrollbackDetail(), func() {
+			mb := float64(a.state.Scrollback) / (1 << 20)
+			ui.Text(c, strconv.Itoa(int(mb))+" MB").FontSize(13).TextColor(pal.text)
+			ui.Stepper(c, &mb, 1, 100, 1).Label(locales.SetScrollback())
+			a.state.Scrollback = int(mb) << 20
+		})
+		a.settingRow(c, pal, locales.SetCopyOnSelect(), locales.SetCopyOnSelectDetail(), func() {
+			toggle(c.Key("copy-on-select"), &a.state.CopyOnSelect, pal)
+		})
 		a.settingRow(c, pal, locales.SetCursor(), "", func() {
 			segmented(c, "cursor", &a.state.Cursor,
 				[]string{"block", "bar", "underline"},
@@ -721,7 +738,7 @@ func (a *App) applySettings() {
 			}
 		}
 	}
-	if old.fontFamily != now.fontFamily || old.fontSize != now.fontSize {
+	if old.fontFamily != now.fontFamily || old.fontSize != now.fontSize || old.lineHeight != now.lineHeight {
 		font := a.termFont()
 		for _, rt := range a.runtimes {
 			if rt.term != nil {
@@ -734,6 +751,13 @@ func (a *App) applySettings() {
 		for _, rt := range a.runtimes {
 			if rt.term != nil {
 				rt.term.Feed(seq)
+			}
+		}
+	}
+	if old.copyOnSelect != now.copyOnSelect {
+		for _, rt := range a.runtimes {
+			if rt.term != nil {
+				rt.term.SetCopyOnSelect(a.termCopyOnSelect())
 			}
 		}
 	}

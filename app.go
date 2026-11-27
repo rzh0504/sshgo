@@ -153,6 +153,7 @@ func newApp() *App {
 		handles:  map[string]*ui.Handle{},
 		agent:    &agentState{},
 	}
+	a.agent.list.FollowEnd = true
 	a.agent.md.WrapCode = true
 	return a
 }
@@ -509,6 +510,8 @@ func (a *App) beginConnect(h store.Host, auth connectAuth) {
 		term, err = terminal.New(terminal.Options{
 			Conn:         tap,
 			Font:         a.termFont(),
+			Scrollback:   a.state.Scrollback,
+			CopyOnSelect: a.termCopyOnSelect(),
 			Theme:        light,
 			DarkTheme:    dark,
 			Cursor:       a.termCursor(),
@@ -807,7 +810,14 @@ func (a *App) savedSecret(key string) string {
 
 // termFont is the terminal's text, as the settings choose it.
 func (a *App) termFont() terminal.Font {
-	return terminal.Font{Family: a.state.FontFamily, Size: float32(a.state.FontSize)}
+	return terminal.Font{Family: a.state.FontFamily, Size: float32(a.state.FontSize), LineHeight: float32(a.state.LineHeight)}
+}
+
+func (a *App) termCopyOnSelect() terminal.CopyOnSelect {
+	if a.state.CopyOnSelect {
+		return terminal.CopyOnSelectClipboard
+	}
+	return terminal.CopyOnSelectNone
 }
 
 // termCursor is the cursor shape the settings choose.
