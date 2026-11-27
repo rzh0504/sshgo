@@ -184,6 +184,16 @@ func (msgs Messages) ActionCancel() string {
 	return Catalog.Format(msgs.locale, "actionCancel", nil)
 }
 
+// ActionStop says "Stop"
+// in the language the app shows.
+func ActionStop() string { return In(i18n.Locale()).ActionStop() }
+
+// ActionStop says "Stop"
+// in the language of msgs.
+func (msgs Messages) ActionStop() string {
+	return Catalog.Format(msgs.locale, "actionStop", nil)
+}
+
 // ActionBack says "Back"
 // in the language the app shows.
 func ActionBack() string { return In(i18n.Locale()).ActionBack() }

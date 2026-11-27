@@ -509,9 +509,23 @@ func (a *App) card(c *ui.Context, pal *palette, bar ui.TitleBar, shown float32) 
 					plainIconButton(c, "show-sidebar", sidebarIcon, locales.ToggleShowSidebar(), pal, a.toggleSidebar)
 				})
 			}
-			if hasHost && !dashboard {
-				ui.Text(c, h.Name).FontSize(14).FontWeight(600).TextColor(pal.text).SingleLine().Ellipsis("…").
-					Shrink(1).MaxWidth(280).Margin(0, 0, 0, 8)
+			if dashboard {
+				ui.Text(c, locales.DashboardTitle()).FontSize(14).FontWeight(600).TextColor(pal.text).
+					SingleLine().Ellipsis("…").Margin(0, 0, 0, 8)
+			} else if hasHost {
+				rt := a.runtimes[h.ID]
+				title := h.Name
+				if rt != nil && rt.title != "" {
+					title = rt.title
+				}
+				ui.Column(c).MaxWidth(320).Shrink(1).MinWidth(0).Gap(1).Margin(0, 0, 0, 8).Children(func() {
+					ui.Text(c, title).FontSize(14).FontWeight(600).TextColor(pal.text).
+						SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
+					if title != h.Name {
+						ui.Text(c, h.Name).FontSize(11).TextColor(pal.textMuted).
+							SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
+					}
+				})
 			}
 			ui.Spacer(c)
 			if hasHost && !dashboard {
@@ -524,6 +538,15 @@ func (a *App) card(c *ui.Context, pal *palette, bar ui.TitleBar, shown float32) 
 						ui.Spinner(c).Size(11, 11)
 						ui.Text(c, label).FontSize(11.5).TextColor(fg).
 							SingleLine().Ellipsis("…").Shrink(1).MinWidth(0).Tooltip(locales.AgentTerminalStop())
+						iconButton(c, "agent-stop", stopIcon, locales.ActionStop(), pal, func() {
+							if rt := a.runtimes[h.ID]; rt != nil && rt.term != nil {
+								rt.term.Send([]byte{3})
+								stopAgentCommand(rt)
+								rt.agentRunning = false
+								rt.agentUnknown = false
+								a.repaint()
+							}
+						})
 					})
 				}
 			}
@@ -535,6 +558,9 @@ func (a *App) card(c *ui.Context, pal *palette, bar ui.TitleBar, shown float32) 
 			if hasHost && !dashboard {
 				if rt := a.runtimes[h.ID]; rt != nil && (rt.state == connFailed || rt.state == connEnded) {
 					iconButton(c, "reconnect", retryIcon, locales.ActionReconnect(), pal, func() { a.connect(h.ID) })
+				}
+				if rt := a.runtimes[h.ID]; rt != nil && (rt.state == connConnected || rt.state == connConnecting) {
+					iconButton(c, "disconnect", closeIcon, locales.ActionDisconnect(), pal, func() { a.disconnect(h.ID) })
 				}
 			}
 			windowControls(c, pal, a.win)
@@ -555,7 +581,7 @@ func (a *App) cardBody(c *ui.Context, pal *palette) {
 		terminal.View(c.Key("term-"+h.ID), rt.term).Fill().Bind(handle)
 		if rt.agentRunning {
 			lock := ui.Box(c.Key("term-lock-" + h.ID)).Absolute().Left(0).Top(0).Right(0).Bottom(0).
-				Focusable().FocusRing(false).Bind(&a.termLock)
+				FocusRing(false)
 			lock.HandleInput(func(ev ui.InputEvent) bool {
 				if ev.Kind == ui.InputKeyDown && ev.Key == ui.KeyC && ev.Mods == ui.Ctrl {
 					if rt.term != nil {
@@ -564,19 +590,16 @@ func (a *App) cardBody(c *ui.Context, pal *palette) {
 					stopAgentCommand(rt)
 					rt.agentRunning = false
 					rt.agentUnknown = false
+					a.repaint()
+					return true
 				}
-				return true
+				// Let scrolling and application shortcuts reach the focused
+				// terminal/window while ordinary typing remains locked.
+				if ev.Kind == ui.InputScroll || ev.Mods&(ui.Cmd|ui.Ctrl|ui.Alt) != 0 {
+					return false
+				}
+				return ev.Kind == ui.InputKeyDown
 			})
-			if a.agentLock != h.ID || handle.Focused(c) {
-				a.agentLock = h.ID
-				lock.Focus()
-			}
-		} else if a.agentLock == h.ID {
-			locked := a.termLock.Focused(c)
-			a.agentLock = ""
-			if locked {
-				handle.Focus()
-			}
 		}
 		if a.focusWanted == h.ID && !a.anyDialogOpen() {
 			a.focusWanted = ""
