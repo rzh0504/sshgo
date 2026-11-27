@@ -63,6 +63,7 @@ type agentState struct {
 	attachments       []agent.Attachment
 	previews          map[string]ui.ImageSource
 	list              ui.ListState
+	followEnd         bool
 	md                markdown.Options
 	expanded          map[string]bool
 	folderClosed      map[string]bool // the sidebar's host folders

@@ -154,6 +154,7 @@ func newApp() *App {
 		agent:    &agentState{},
 	}
 	a.agent.list.FollowEnd = true
+	a.agent.followEnd = true
 	a.agent.md.WrapCode = true
 	return a
 }

@@ -133,11 +133,12 @@ func (a *App) agentConversation(c *ui.Context, pal *palette, snap agentSnap) {
 			a.agentEmpty(c, pal, snap)
 		} else {
 			a.agent.list.Key = func(i int) any { return rows[i].ID }
-			a.agent.list.FollowEnd = true
+			a.agent.list.FollowEnd = a.agent.followEnd
 			a.agent.list.FollowAnimation = &ui.Smooth
 			ui.List(c, &a.agent.list, len(rows), func(i int) {
 				a.agentMessage(c, pal, rows[i], snap)
 			}).Grow(1).MinHeight(0).Padding(top, side, 12, side).Gap(gap)
+			a.agent.followEnd = a.agent.list.AtEnd()
 		}
 		if snap.err != "" {
 			a.agentError(c, pal, snap.err)
