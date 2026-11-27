@@ -70,6 +70,7 @@
   "hostKeyChangedTitle": "主机密钥已更改",
   "hostKeyChangedDetail": "{address} 的密钥与之前信任的不一致。重装系统会改变密钥，中间人攻击也会。",
   "hostKeyOldKeys": "之前信任的密钥：{keys}",
+  "hostKeyNewKey": "本次提供的密钥：{key}",
   "hostKeyTrustHint": "请只信任你向服务器管理员核实过的密钥。",
   "editorAddTitle": "新建主机",
   "editorEditTitle": "编辑主机",

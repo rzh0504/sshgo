@@ -70,6 +70,7 @@
   "hostKeyChangedTitle": "Host key has changed",
   "hostKeyChangedDetail": "The key of {address} is not the one you trusted before. A reinstall can change it; so can someone intercepting the connection.",
   "hostKeyOldKeys": "Previously trusted: {keys}",
+  "hostKeyNewKey": "Presented now: {key}",
   "hostKeyTrustHint": "Only trust a key you have checked with the server's owner.",
   "editorAddTitle": "New Host",
   "editorEditTitle": "Edit Host",

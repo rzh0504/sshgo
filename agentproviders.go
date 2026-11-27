@@ -339,7 +339,7 @@ func (a *App) repaintSettings() {
 }
 
 func (a *App) agentProviderSettings(c *ui.Context, pal *palette) {
-	settingsGroup(c, pal, locales.AgentProviderGroup(), "", func() {
+	a.settingsGroup(c, pal, locales.AgentProviderGroup(), "", func() {
 		if len(a.state.AgentProviders) == 0 {
 			ui.Text(c, locales.AgentNoProviders()).FontSize(12.5).TextColor(pal.textMuted).Padding(11, 0)
 		}
@@ -362,7 +362,7 @@ func (a *App) agentProviderRow(c *ui.Context, pal *palette, p store.AgentProvide
 	if p.ID == a.state.AgentDefaultProvider {
 		detail = locales.AgentDefaultProvider() + " · " + detail
 	}
-	settingRow(c, pal, p.Name, detail, func() {
+	a.settingRow(c, pal, p.Name, detail, func() {
 		if button(c, "agent-provider-edit-"+p.ID, locales.AgentEditProvider(), "", false, pal) {
 			a.openAgentProvider(p.ID)
 		}
@@ -372,7 +372,7 @@ func (a *App) agentProviderRow(c *ui.Context, pal *palette, p store.AgentProvide
 // agentTitleModelRow chooses the model that names conversations, the
 // conversation's own by default.
 func (a *App) agentTitleModelRow(c *ui.Context, pal *palette) {
-	settingRow(c, pal, locales.SetAgentTitleModel(), locales.SetAgentTitleModelDetail(), func() {
+	a.settingRow(c, pal, locales.SetAgentTitleModel(), locales.SetAgentTitleModelDetail(), func() {
 		label := locales.AgentTitleModelSame()
 		if a.state.AgentTitleModel != "" {
 			label = a.state.AgentTitleModel

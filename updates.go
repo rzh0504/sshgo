@@ -50,14 +50,14 @@ func (a *App) updatesGroup(c *ui.Context, pal *palette) {
 	if !a.updates.enabled {
 		line += " · " + locales.SetVersionNoUpdate()
 	}
-	settingsGroup(c, pal, locales.SetUpdates(), "", func() {
-		settingRow(c, pal, locales.SetVersion(), line, func() {
+	a.settingsGroup(c, pal, locales.SetUpdates(), "", func() {
+		a.settingRow(c, pal, locales.SetVersion(), line, func() {
 			if button(c, "check-updates", locales.SetCheckForUpdates(), "", false, pal) {
 				updater.CheckForUpdates()
 			}
 		})
 		if a.updates.enabled {
-			settingRow(c, pal, locales.SetAutoCheck(), locales.SetAutoCheckDetail(), func() {
+			a.settingRow(c, pal, locales.SetAutoCheck(), locales.SetAutoCheckDetail(), func() {
 				toggle(c.Key("auto-update"), &a.updates.automatic, pal).OnChange(func() {
 					updater.SetAutomaticChecks(a.updates.automatic)
 				})

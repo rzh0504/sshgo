@@ -742,6 +742,16 @@ func (msgs Messages) HostKeyOldKeys(keys string) string {
 	return Catalog.Format(msgs.locale, "hostKeyOldKeys", map[string]any{"keys": keys})
 }
 
+// HostKeyNewKey says "Presented now: {key}"
+// in the language the app shows.
+func HostKeyNewKey(key string) string { return In(i18n.Locale()).HostKeyNewKey(key) }
+
+// HostKeyNewKey says "Presented now: {key}"
+// in the language of msgs.
+func (msgs Messages) HostKeyNewKey(key string) string {
+	return Catalog.Format(msgs.locale, "hostKeyNewKey", map[string]any{"key": key})
+}
+
 // HostKeyTrustHint says "Only trust a key you have checked with the server's owner."
 // in the language the app shows.
 func HostKeyTrustHint() string { return In(i18n.Locale()).HostKeyTrustHint() }

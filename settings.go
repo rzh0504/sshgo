@@ -36,6 +36,7 @@ type settingsState struct {
 	page           string
 	titleModelOpen bool // the title model's menu
 	scroll         map[string]*ui.ScrollState
+	groupRows      int
 }
 
 func (s *settingsState) scrollOf(id string) *ui.ScrollState {
@@ -134,6 +135,10 @@ func (a *App) openSettings() {
 func (a *App) settingsView(c *ui.Context) {
 	pal := paletteFor(c)
 	c.SetTheme(borderless(c, pal))
+	if c.Shortcut(0, ui.KeyEscape) {
+		a.setWin.Close()
+		return
+	}
 	row := ui.Row(c).Fill().AlignItems(ui.Stretch)
 	backdrop(c, row)
 	row.Children(func() {
@@ -222,18 +227,16 @@ func groupTitle(c *ui.Context, pal *palette, title string) {
 	ui.Text(c, title).FontSize(12).FontWeight(600).TextColor(pal.textMuted).Padding(0, 4)
 }
 
-// groupRows counts the rows of the group being built, so that a divider
-// goes between them, as in macOS's Settings.
-var groupRows int
-
-func settingsGroup(c *ui.Context, pal *palette, title, note string, fn func()) {
+func (a *App) settingsGroup(c *ui.Context, pal *palette, title, note string, fn func()) {
 	ui.Column(c).Gap(8).Children(func() {
 		if title != "" {
 			groupTitle(c, pal, title)
 		}
 		if fn != nil {
-			groupRows = 0
-			ui.Column(c).Radius(12).Background(pal.chip).Padding(4, 16).Children(fn)
+			a.ss.groupRows = 0
+			ui.Column(c).Radius(12).Background(pal.chip).Padding(4, 16).Children(func() {
+				fn()
+			})
 		}
 		if note != "" {
 			ui.Text(c, note).FontSize(12).TextColor(pal.textFaint).LineHeight(1.4).Padding(0, 4)
@@ -241,8 +244,8 @@ func settingsGroup(c *ui.Context, pal *palette, title, note string, fn func()) {
 	})
 }
 
-func settingRow(c *ui.Context, pal *palette, label, detail string, control func()) {
-	if groupRows++; groupRows > 1 {
+func (a *App) settingRow(c *ui.Context, pal *palette, label, detail string, control func()) {
+	if a.ss.groupRows++; a.ss.groupRows > 1 {
 		ui.Box(c).Height(1).Shrink(0).Background(pal.text.Alpha(0.07))
 	}
 	row := ui.Row(c.Key("row-"+label)).Padding(11, 0).Gap(16).AlignItems(ui.Center)
@@ -296,8 +299,8 @@ func segmented(c *ui.Context, key string, value *string, ids, labels []string) {
 // --- General ---
 
 func (a *App) generalPage(c *ui.Context, pal *palette) {
-	settingsGroup(c, pal, locales.GroupStartup(), "", func() {
-		settingRow(c, pal, locales.SetOpenAtLogin(), locales.SetOpenAtLoginDetail(), func() {
+	a.settingsGroup(c, pal, locales.GroupStartup(), "", func() {
+		a.settingRow(c, pal, locales.SetOpenAtLogin(), locales.SetOpenAtLoginDetail(), func() {
 			on := a.openAtLogin
 			if toggle(c.Key("open-at-login"), &on, pal).Changed() {
 				if err := mygo.App.SetOpenAtLogin(on); err != nil {
@@ -308,29 +311,29 @@ func (a *App) generalPage(c *ui.Context, pal *palette) {
 			}
 		})
 		if a.openAtLogin && a.closeToTray() {
-			settingRow(c, pal, locales.SetHideAtLogin(), locales.SetHideAtLoginDetail(), func() {
+			a.settingRow(c, pal, locales.SetHideAtLogin(), locales.SetHideAtLoginDetail(), func() {
 				toggle(c.Key("hide-at-login"), &a.state.HideAtLogin, pal)
 			})
 		}
 	})
-	settingsGroup(c, pal, locales.GroupWindow(), "", func() {
-		settingRow(c, pal, locales.SetCloseBehavior(), locales.SetCloseBehaviorDetail(), func() {
+	a.settingsGroup(c, pal, locales.GroupWindow(), "", func() {
+		a.settingRow(c, pal, locales.SetCloseBehavior(), locales.SetCloseBehaviorDetail(), func() {
 			segmented(c, "close-behavior", &a.state.CloseBehavior,
 				[]string{"quit", "tray"},
 				[]string{locales.CloseQuit(), locales.CloseTray()})
 		})
 	})
-	settingsGroup(c, pal, locales.GroupSessions(), "", func() {
-		settingRow(c, pal, locales.SetConfirmQuit(), locales.SetConfirmQuitDetail(), func() {
+	a.settingsGroup(c, pal, locales.GroupSessions(), "", func() {
+		a.settingRow(c, pal, locales.SetConfirmQuit(), locales.SetConfirmQuitDetail(), func() {
 			toggle(c.Key("confirm-quit"), &a.state.ConfirmQuit, pal)
 		})
-		settingRow(c, pal, locales.SetAutoConnect(), locales.SetAutoConnectDetail(), func() {
+		a.settingRow(c, pal, locales.SetAutoConnect(), locales.SetAutoConnectDetail(), func() {
 			toggle(c.Key("auto-connect"), &a.state.AutoConnect, pal)
 		})
 	})
 	if dir, err := store.Dir(); err == nil {
-		settingsGroup(c, pal, locales.GroupStorage(), "", func() {
-			settingRow(c, pal, locales.SetSettingsFolder(), "", func() {
+		a.settingsGroup(c, pal, locales.GroupStorage(), "", func() {
+			a.settingRow(c, pal, locales.SetSettingsFolder(), "", func() {
 				if button(c, "open-settings-dir", locales.ActionOpen(), "", false, pal) {
 					mygo.Shell.OpenPath(dir)
 				}
@@ -342,21 +345,21 @@ func (a *App) generalPage(c *ui.Context, pal *palette) {
 // --- Appearance ---
 
 func (a *App) appearancePage(c *ui.Context, pal *palette) {
-	settingsGroup(c, pal, "", "", func() {
-		settingRow(c, pal, locales.SetAppearance(), "", func() {
+	a.settingsGroup(c, pal, "", "", func() {
+		a.settingRow(c, pal, locales.SetAppearance(), "", func() {
 			segmented(c, "appearance", &a.state.Appearance,
 				[]string{"system", "light", "dark"},
 				[]string{locales.SetThemeSystem(), locales.SetThemeLight(), locales.SetThemeDark()})
 		})
-		settingRow(c, pal, locales.SetLanguage(), "", func() {
+		a.settingRow(c, pal, locales.SetLanguage(), "", func() {
 			segmented(c, "language", &a.state.Language,
 				[]string{"system", "en", "zh-Hans"},
 				[]string{locales.LanguageSystem(), "English", "简体中文"})
 		})
-		settingRow(c, pal, locales.SetPrivacyMode(), locales.SetPrivacyModeDetail(), func() {
+		a.settingRow(c, pal, locales.SetPrivacyMode(), locales.SetPrivacyModeDetail(), func() {
 			toggle(c.Key("privacy"), &a.state.Privacy, pal)
 		})
-		settingRow(c, pal, locales.SetVibrancy(), "", func() {
+		a.settingRow(c, pal, locales.SetVibrancy(), "", func() {
 			on := !a.state.NoVibrancy
 			if toggle(c.Key("vibrancy"), &on, pal).Changed() {
 				a.state.NoVibrancy = !on
@@ -513,8 +516,8 @@ func (a *App) fontOptions() []string {
 
 func (a *App) terminalPage(c *ui.Context, pal *palette) {
 	a.terminalPreview(c, pal)
-	settingsGroup(c, pal, "", "", func() {
-		settingRow(c, pal, locales.SetFontFamily(), "", func() {
+	a.settingsGroup(c, pal, "", "", func() {
+		a.settingRow(c, pal, locales.SetFontFamily(), "", func() {
 			cb := ui.Combobox(c.Key("font-"+a.state.Language), &a.fontPick, a.fontOptions()).
 				Width(220).Label(locales.SetFontFamily())
 			if cb.Changed() {
@@ -524,16 +527,16 @@ func (a *App) terminalPage(c *ui.Context, pal *palette) {
 				}
 			}
 		})
-		settingRow(c, pal, locales.SetFontSize(), "", func() {
+		a.settingRow(c, pal, locales.SetFontSize(), "", func() {
 			ui.Text(c, strconv.Itoa(int(a.state.FontSize))).FontSize(13).FontFeatures("tnum").TextColor(pal.text)
 			ui.Stepper(c, &a.state.FontSize, 8, 36, 1).Label(locales.SetFontSize())
 		})
-		settingRow(c, pal, locales.SetCursor(), "", func() {
+		a.settingRow(c, pal, locales.SetCursor(), "", func() {
 			segmented(c, "cursor", &a.state.Cursor,
 				[]string{"block", "bar", "underline"},
 				[]string{locales.CursorBlock(), locales.CursorBar(), locales.CursorUnderline()})
 		})
-		settingRow(c, pal, locales.SetCursorBlink(), "", func() {
+		a.settingRow(c, pal, locales.SetCursorBlink(), "", func() {
 			on := !a.state.NoBlink
 			if toggle(c.Key("blink"), &on, pal).Changed() {
 				a.state.NoBlink = !on
@@ -569,8 +572,8 @@ func (a *App) setAgentEnabled(on bool) {
 }
 
 func (a *App) agentPage(c *ui.Context, pal *palette) {
-	settingsGroup(c, pal, "", "", func() {
-		settingRow(c, pal, locales.SetAgentEnabled(), locales.SetAgentEnabledDetail(), func() {
+	a.settingsGroup(c, pal, "", "", func() {
+		a.settingRow(c, pal, locales.SetAgentEnabled(), locales.SetAgentEnabledDetail(), func() {
 			on := a.state.AgentEnabled
 			if toggle(c.Key("agent-enabled"), &on, pal).Changed() {
 				a.setAgentEnabled(on)
@@ -581,11 +584,11 @@ func (a *App) agentPage(c *ui.Context, pal *palette) {
 		return
 	}
 	a.agentProviderSettings(c, pal)
-	settingsGroup(c, pal, locales.AgentTitleGroup(), "", func() {
+	a.settingsGroup(c, pal, locales.AgentTitleGroup(), "", func() {
 		a.agentTitleModelRow(c, pal)
 	})
-	settingsGroup(c, pal, locales.AgentToolsGroup(), locales.AgentToolsNote(), func() {
-		settingRow(c, pal, locales.SetAgentTools(), locales.SetAgentToolsDetail(), func() {
+	a.settingsGroup(c, pal, locales.AgentToolsGroup(), locales.AgentToolsNote(), func() {
+		a.settingRow(c, pal, locales.SetAgentTools(), locales.SetAgentToolsDetail(), func() {
 			on := !a.state.AgentNoTools
 			if toggle(c.Key("agent-tools"), &on, pal).Changed() {
 				a.state.AgentNoTools = !on
@@ -593,11 +596,12 @@ func (a *App) agentPage(c *ui.Context, pal *palette) {
 		})
 	})
 	a.agentToolSettings(c, pal)
-	settingsGroup(c, pal, locales.AgentBehaviorGroup(), locales.AgentBehaviorNote(), func() {
-		settingRow(c, pal, locales.SetAgentStream(), locales.SetAgentStreamDetail(), func() {
+	a.settingsGroup(c, pal, locales.AgentBehaviorGroup(), locales.AgentBehaviorNote(), func() {
+		a.settingRow(c, pal, locales.SetAgentStream(), locales.SetAgentStreamDetail(), func() {
 			stream := !a.state.AgentNoStream
-			toggle(c.Key("agent-stream"), &stream, pal)
-			a.state.AgentNoStream = !stream
+			if toggle(c.Key("agent-stream"), &stream, pal).Changed() {
+				a.state.AgentNoStream = !stream
+			}
 		})
 	})
 }
@@ -637,7 +641,7 @@ func (a *App) agentToolSettings(c *ui.Context, pal *palette) {
 			note = locales.AgentToolsNone()
 		}
 	}
-	settingsGroup(c, pal, locales.AgentBuiltinGroup(), note, func() {
+	a.settingsGroup(c, pal, locales.AgentBuiltinGroup(), note, func() {
 		for _, tool := range builtinAgentTools {
 			a.agentToolRow(c, pal, tool)
 		}
@@ -645,7 +649,7 @@ func (a *App) agentToolSettings(c *ui.Context, pal *palette) {
 }
 
 func (a *App) agentToolRow(c *ui.Context, pal *palette, tool agentToolSetting) {
-	settingRow(c, pal, tool.label(), tool.detail(), func() {
+	a.settingRow(c, pal, tool.label(), tool.detail(), func() {
 		on := !slices.Contains(a.state.AgentDisabledTools, tool.name)
 		sw := toggle(c.Key("agent-tool-"+tool.name), &on, pal)
 		if a.state.AgentNoTools {
@@ -670,26 +674,26 @@ func (a *App) aboutPage(c *ui.Context, pal *palette) {
 		ui.Text(c, "sshgo").FontSize(19).FontWeight(650).TextColor(pal.text)
 	})
 	a.updatesGroup(c, pal)
-	settingsGroup(c, pal, locales.AboutSource(), "", func() {
-		settingRow(c, pal, locales.AboutRepository(), "", func() {
+	a.settingsGroup(c, pal, locales.AboutSource(), "", func() {
+		a.settingRow(c, pal, locales.AboutRepository(), "", func() {
 			ui.Link(c, "github.com/rzh0504/sshgo", repoURL).FontSize(12.5)
 		})
-		settingRow(c, pal, locales.AboutLicense(), "", func() {
+		a.settingRow(c, pal, locales.AboutLicense(), "", func() {
 			ui.Link(c, "MIT", repoURL+"/blob/main/LICENSE").FontSize(12.5)
 		})
 	})
-	settingsGroup(c, pal, locales.AboutCredits(), "", func() {
-		creditRow(c, pal, "kero", locales.AboutCreditKero(), "github.com/egoist/kero")
-		creditRow(c, pal, "MyGo", locales.AboutCreditMygo(), "github.com/egoist/mygo")
-		creditRow(c, pal, "Ghostty", locales.AboutCreditGhostty(), "github.com/ghostty-org/ghostty")
-		creditRow(c, pal, "Dashboard Icons", locales.AboutCreditIcons(), "github.com/homarr-labs/dashboard-icons")
+	a.settingsGroup(c, pal, locales.AboutCredits(), "", func() {
+		a.creditRow(c, pal, "kero", locales.AboutCreditKero(), "github.com/egoist/kero")
+		a.creditRow(c, pal, "MyGo", locales.AboutCreditMygo(), "github.com/egoist/mygo")
+		a.creditRow(c, pal, "Ghostty", locales.AboutCreditGhostty(), "github.com/ghostty-org/ghostty")
+		a.creditRow(c, pal, "Dashboard Icons", locales.AboutCreditIcons(), "github.com/homarr-labs/dashboard-icons")
 	})
 }
 
 // creditRow is a project in the About page's credits: its license, and
 // where its source is.
-func creditRow(c *ui.Context, pal *palette, name, license, repo string) {
-	settingRow(c, pal, name, license, func() {
+func (a *App) creditRow(c *ui.Context, pal *palette, name, license, repo string) {
+	a.settingRow(c, pal, name, license, func() {
 		ui.Link(c, repo, "https://"+repo).FontSize(12.5)
 	})
 }

@@ -53,9 +53,12 @@ type Session struct {
 	stdout  io.Reader
 	raw     net.Conn
 
-	closeOnce sync.Once
-	closeErr  error
+	closeOnce     sync.Once
+	closeErr      error
+	keepAliveDone chan struct{}
 }
+
+const keepAliveInterval = 30 * time.Second
 
 // Connect signs in to the host and starts a shell in a pseudo-terminal.
 func Connect(ctx context.Context, cfg Config) (*Session, error) {
@@ -135,7 +138,25 @@ func Connect(ctx context.Context, cfg Config) (*Session, error) {
 		client.Close()
 		return nil, err
 	}
-	return &Session{client: client, session: sess, stdin: stdin, stdout: stdout, raw: raw}, nil
+	keepAliveDone := make(chan struct{})
+	go func() {
+		ticker := time.NewTicker(keepAliveInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ticker.C:
+				if _, _, err := client.SendRequest("keepalive@openssh.com", true, nil); err != nil {
+					return
+				}
+			case <-keepAliveDone:
+				return
+			}
+		}
+	}()
+	return &Session{
+		client: client, session: sess, stdin: stdin, stdout: stdout, raw: raw,
+		keepAliveDone: keepAliveDone,
+	}, nil
 }
 
 func authMethods(cfg Config) []ssh.AuthMethod {
@@ -196,6 +217,17 @@ func (s *Session) Resize(cols, rows int) error {
 // Close ends the shell and the connection.
 func (s *Session) Close() error {
 	s.closeOnce.Do(func() {
+		if s.keepAliveDone != nil {
+			close(s.keepAliveDone)
+		}
+		// Closing the client also unblocks a keepalive request that is waiting
+		// for a reply from a peer that has disappeared.
+		if s.client != nil {
+			s.client.Close()
+		}
+		if s.raw != nil {
+			s.raw.Close()
+		}
 		if s.stdin != nil {
 			s.stdin.Close()
 		}

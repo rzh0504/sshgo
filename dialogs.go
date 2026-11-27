@@ -394,7 +394,7 @@ func (a *App) editorView(c *ui.Context, pal *palette) {
 			}
 			if inName.Submitted() || inGroup.Submitted() || inHost.Submitted() || inPort.Submitted() ||
 				inUser.Submitted() || inKey.Submitted() || inKeyPass.Submitted() || inPass.Submitted() {
-				submit = 2
+				submit = 1
 				ed.open = false
 			}
 		})
@@ -826,6 +826,8 @@ func (a *App) hostKeyView(c *ui.Context, pal *palette) {
 			}
 			ui.Column(c).Padding(10, 12).Gap(4).Radius(8).Background(pal.attnSoft).Children(func() {
 				ui.Text(c, locales.HostKeyOldKeys(strings.Join(keys, "\n"))).FontSize(12).Font("monospace").
+					TextColor(pal.text).LineHeight(1.4).Selectable()
+				ui.Text(c, locales.HostKeyNewKey(knownhosts.Fingerprint(hk.key))).FontSize(12).Font("monospace").
 					TextColor(pal.text).LineHeight(1.4).Selectable()
 			})
 		} else {
