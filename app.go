@@ -531,7 +531,7 @@ func (a *App) beginConnect(h store.Host, auth connectAuth) {
 			},
 			OnExit: func(code int) {
 				a.update(func() {
-					if term == nil || rt.term != term {
+					if term == nil || rt.term != term || rt.state == connFailed {
 						return
 					}
 					rt.state = connEnded
@@ -571,6 +571,7 @@ func (a *App) beginConnect(h store.Host, auth connectAuth) {
 			rt.tap = tap
 			rt.ssh = sess
 			rt.err = ""
+			go a.watchDisconnect(h, sess, gen)
 			select {
 			case <-term.Done():
 				// The shell ended before its terminal reached the view.
@@ -604,6 +605,24 @@ func (a *App) beginConnect(h store.Host, auth connectAuth) {
 			}
 		})
 	}()
+}
+
+// watchDisconnect turns a keepalive failure into visible connection state.
+func (a *App) watchDisconnect(h store.Host, sess *sshx.Session, gen int) {
+	err, ok := <-sess.Disconnects()
+	if !ok || err == nil {
+		return
+	}
+	a.update(func() {
+		rt := a.runtimes[h.ID]
+		if rt == nil || rt.gen != gen || rt.ssh != sess || rt.state != connConnected {
+			return
+		}
+		rt.state = connFailed
+		rt.err = a.connectError(h, err)
+		sess.Close()
+		a.updateTitle()
+	})
 }
 
 // watchShellIntegration looks for the first OSC 133 prompt mark the shell

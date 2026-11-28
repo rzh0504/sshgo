@@ -56,6 +56,7 @@ type Session struct {
 	closeOnce     sync.Once
 	closeErr      error
 	keepAliveDone chan struct{}
+	disconnects   chan error
 }
 
 const keepAliveInterval = 30 * time.Second
@@ -139,13 +140,19 @@ func Connect(ctx context.Context, cfg Config) (*Session, error) {
 		return nil, err
 	}
 	keepAliveDone := make(chan struct{})
+	disconnects := make(chan error, 1)
 	go func() {
 		ticker := time.NewTicker(keepAliveInterval)
 		defer ticker.Stop()
+		defer close(disconnects)
 		for {
 			select {
 			case <-ticker.C:
 				if _, _, err := client.SendRequest("keepalive@openssh.com", true, nil); err != nil {
+					select {
+					case disconnects <- err:
+					default:
+					}
 					return
 				}
 			case <-keepAliveDone:
@@ -156,6 +163,7 @@ func Connect(ctx context.Context, cfg Config) (*Session, error) {
 	return &Session{
 		client: client, session: sess, stdin: stdin, stdout: stdout, raw: raw,
 		keepAliveDone: keepAliveDone,
+		disconnects:   disconnects,
 	}, nil
 }
 
@@ -207,6 +215,10 @@ func (s *Session) Read(p []byte) (int, error) { return s.stdout.Read(p) }
 func (s *Session) Write(p []byte) (int, error) { return s.stdin.Write(p) }
 
 // Resize tells the shell the size of its terminal, in cells.
+// Disconnects reports a connection failure detected by the keepalive loop.
+// The channel remains quiet when the session is closed intentionally.
+func (s *Session) Disconnects() <-chan error { return s.disconnects }
+
 func (s *Session) Resize(cols, rows int) error {
 	if cols <= 0 || rows <= 0 {
 		return nil
