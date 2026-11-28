@@ -629,7 +629,8 @@ func (a *App) cardBody(c *ui.Context, pal *palette) {
 		terminal.View(c.Key("term-"+h.ID), rt.term).Fill().Bind(handle)
 		if rt.agentRunning {
 			lock := ui.Box(c.Key("term-lock-" + h.ID)).Absolute().Left(0).Top(0).Right(0).Bottom(0).
-				FocusRing(false)
+				Focusable().FocusRing(false).Bind(&a.termLock)
+
 			lock.HandleInput(func(ev ui.InputEvent) bool {
 				if ev.Kind == ui.InputKeyDown && ev.Key == ui.KeyC && ev.Mods == ui.Ctrl {
 					if rt.term != nil {
@@ -648,8 +649,19 @@ func (a *App) cardBody(c *ui.Context, pal *palette) {
 				}
 				return ev.Kind == ui.InputKeyDown
 			})
+			if a.agentLock != h.ID {
+				a.agentLock = h.ID
+				lock.Focus()
+			}
+		} else if a.agentLock == h.ID {
+			locked := a.termLock.Focused(c)
+			a.agentLock = ""
+			if locked {
+				handle.Focus()
+			}
 		}
 		if a.focusWanted == h.ID && !a.anyDialogOpen() {
+
 			a.focusWanted = ""
 			handle.Focus()
 		}
