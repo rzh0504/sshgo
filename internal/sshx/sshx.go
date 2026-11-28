@@ -234,12 +234,7 @@ func (s *Session) Close() error {
 		if s.session != nil {
 			s.session.Close()
 		}
-		if s.client != nil {
-			s.client.Close()
-		}
-		if s.raw != nil {
-			s.raw.Close()
-		}
 	})
+
 	return s.closeErr
 }
