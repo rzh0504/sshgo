@@ -375,7 +375,7 @@ func (s *State) fillDefaults() {
 	if s.LineHeight < 1 || s.LineHeight > 2 {
 		s.LineHeight = 1
 	}
-	if s.Scrollback < 0 || s.Scrollback > 100<<20 {
+	if s.Scrollback <= 0 || s.Scrollback > 100<<20 {
 		s.Scrollback = 10 << 20
 	}
 	switch s.Cursor {

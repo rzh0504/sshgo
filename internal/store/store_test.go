@@ -238,7 +238,7 @@ func TestLoadFillsDefaults(t *testing.T) {
 	if s.Hosts[0].Auth != AuthPassword {
 		t.Fatalf("auth = %q, want password", s.Hosts[0].Auth)
 	}
-	if s.FontSize != DefaultFontSize || s.Cursor != "block" || s.Theme != "mist" || s.FontFamily != "" {
+	if s.FontSize != DefaultFontSize || s.Cursor != "block" || s.Theme != "mist" || s.FontFamily != "" || s.Scrollback != 10<<20 {
 		t.Fatalf("settings = %+v, want the defaults", s)
 	}
 }
