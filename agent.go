@@ -277,6 +277,8 @@ func (a *App) newAgentChat() {
 	a.agent.mu.Unlock()
 	a.closeAgentMenus()
 	a.agent.target = ""
+	a.agent.followEnd = true
+	a.agent.list.ScrollToEnd()
 	a.syncAgentModel(nil)
 	a.syncAgentReasoning(nil)
 	a.syncAgentApproval(nil)
@@ -320,6 +322,8 @@ func (a *App) selectAgentChat(id string) {
 	}
 	a.agent.err = ""
 	a.agent.mu.Unlock()
+	a.agent.followEnd = true
+	a.agent.list.ScrollToEnd()
 	a.syncAgentModel(chat)
 	a.syncAgentReasoning(chat)
 	a.syncAgentApproval(chat)
@@ -370,6 +374,8 @@ func (a *App) deleteAgentChat(id string) {
 	a.agent.mu.Unlock()
 	if wasCurrent {
 		a.agent.target = ""
+		a.agent.followEnd = true
+		a.agent.list.ScrollToEnd()
 		a.closeAgentMenus()
 		a.syncAgentModel(nil)
 		a.syncAgentReasoning(nil)
@@ -545,6 +551,8 @@ func (a *App) startAgentTurn(text string, attachments []agent.Attachment) bool {
 
 	a.agent.draft.Set("")
 	a.agent.attachments = nil
+	a.agent.followEnd = true
+	a.agent.list.ScrollToEnd()
 	a.saveAgentChat(chatID)
 	a.repaint()
 	a.updateTitle()
