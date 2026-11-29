@@ -600,11 +600,6 @@ func (a *App) card(c *ui.Context, pal *palette, bar ui.TitleBar, shown float32) 
 					})
 				}
 			}
-			if a.state.AgentEnabled && hasHost && !dashboard {
-				if rt := a.runtimes[h.ID]; rt != nil && rt.state == connConnected {
-					iconButton(c, "agent-toggle", agentIcon, locales.AgentTogglePanel(), pal, a.toggleAgent)
-				}
-			}
 			if hasHost && !dashboard {
 				if rt := a.runtimes[h.ID]; rt != nil && (rt.state == connFailed || rt.state == connEnded) {
 					iconButton(c, "reconnect", retryIcon, locales.ActionReconnect(), pal, func() { a.connect(h.ID) })
