@@ -471,7 +471,7 @@ func (a *App) terminalPreview(c *ui.Context, pal *palette) {
 		for i := range spans {
 			spans[i].Font, spans[i].Size, spans[i].Weight = font, float32(a.state.FontSize), 400
 		}
-		ui.RichText(c, spans...).LineHeight(1).SingleLine()
+		ui.RichText(c, spans...).LineHeight(float32(a.state.LineHeight)).SingleLine()
 	}
 	box := raised(ui.Column(c).Radius(12).Padding(16, 18).Gap(0).Background(th.Background), pal)
 	box.Children(func() {
