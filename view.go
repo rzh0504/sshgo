@@ -525,7 +525,7 @@ func (a *App) agentResize(c *ui.Context, pal *palette) {
 // agentPanel is the Agent's own card, beside the terminal.
 func (a *App) agentPanel(c *ui.Context, pal *palette) {
 	card := paned(ui.Column(c).Width(a.agentPanelWidth()).Shrink(0).MinWidth(0).MinHeight(0).
-		Radius(14).Background(pal.card), pal).Clip()
+		Radius(8).Background(pal.card), pal).Clip()
 	card.Children(func() {
 		ui.Row(c).Height(headerH).Shrink(0).AlignItems(ui.Center).Padding(0, 10).DragWindow().Children(func() {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
@@ -551,7 +551,7 @@ func (a *App) agentPanel(c *ui.Context, pal *palette) {
 func (a *App) card(c *ui.Context, pal *palette, bar ui.TitleBar, shown float32) {
 	h, hasHost := a.selectedHost()
 	dashboard := a.showsDashboard()
-	card := paned(ui.Column(c).Grow(1).MinHeight(0).Radius(14).Background(pal.card), pal).Clip()
+	card := paned(ui.Column(c).Grow(1).MinHeight(0).Radius(8).Background(pal.card), pal).Clip()
 	card.Children(func() {
 		ui.Row(c).Height(headerH).Shrink(0).AlignItems(ui.Center).Padding(0, 10, 0, a.chrome.headerPad).DragWindow().Children(func() {
 			if shown < 0.5 {
