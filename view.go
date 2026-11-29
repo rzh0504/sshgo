@@ -495,7 +495,7 @@ func (a *App) sidebarFooter(c *ui.Context, pal *palette) {
 	})
 }
 
-// agentResize is the line between the terminal and the Agent's card,
+// agentResize is the edge between the terminal and the Agent's card,
 // which a drag moves. A double click puts it back where it started.
 func (a *App) agentResize(c *ui.Context, pal *palette) {
 	h := ui.Row(c.Key("agent-resize")).Width(9).Shrink(0).AlignItems(ui.Stretch).
@@ -517,9 +517,6 @@ func (a *App) agentResize(c *ui.Context, pal *palette) {
 		a.state.AgentPanelWidth = a.clampAgentPanel(defaultAgentPanel)
 		a.saveState()
 	}
-	h.Children(func() {
-		ui.Box(c).Width(1).FillHeight().Background(pal.divider)
-	})
 }
 
 // agentPanel is the Agent's own card, beside the terminal.
