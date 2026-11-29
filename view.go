@@ -605,7 +605,9 @@ func (a *App) card(c *ui.Context, pal *palette, bar ui.TitleBar, shown float32) 
 					iconButton(c, "reconnect", retryIcon, locales.ActionReconnect(), pal, func() { a.connect(h.ID) })
 				}
 				if rt := a.runtimes[h.ID]; rt != nil && (rt.state == connConnected || rt.state == connConnecting) {
-					iconButton(c, "disconnect", closeIcon, locales.ActionDisconnect(), pal, func() { a.disconnect(h.ID) })
+					if dangerButton(c, "disconnect", locales.ActionDisconnect(), pal) {
+						a.disconnect(h.ID)
+					}
 				}
 			}
 			windowControls(c, pal, a.win)
