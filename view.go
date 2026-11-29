@@ -318,12 +318,14 @@ func (a *App) agentSidebar(c *ui.Context, pal *palette) {
 			})
 			return
 		}
+		query := strings.ToLower(strings.TrimSpace(a.agentSearch))
 		for _, f := range snap.folders {
+			folder := strings.ToLower(f.name)
 			filtered := f
 			filtered.chats = nil
 			for _, chat := range f.chats {
 				title := strings.ToLower(chat.Title)
-				if a.agentSearch == "" || strings.Contains(title, strings.ToLower(a.agentSearch)) || strings.Contains(strings.ToLower(f.name), strings.ToLower(a.agentSearch)) {
+				if query == "" || strings.Contains(title, query) || strings.Contains(folder, query) {
 					filtered.chats = append(filtered.chats, chat)
 				}
 			}
