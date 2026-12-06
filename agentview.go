@@ -499,6 +499,7 @@ func (a *App) agentTextBlock(c *ui.Context, pal *palette, key, text string, size
 			a.agent.expanded = map[string]bool{}
 		}
 		a.agent.expanded[key] = !expanded
+		a.agent.list.HoldPlace()
 	}
 }
 
